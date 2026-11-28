@@ -379,6 +379,21 @@ func pathID(r *http.Request) (int64, error) {
 	return id, nil
 }
 
+// pathProject returns a project ref for the service: a numeric {id} means that project only,
+// so a project whose slug is digits cannot capture it; a slug or key passes through unchanged.
+func (a *api) pathProject(r *http.Request) (string, error) {
+	ref := chi.URLParam(r, "id")
+	id, err := strconv.ParseInt(ref, 10, 64)
+	if err != nil {
+		return ref, nil
+	}
+	p, err := a.svc.GetProject(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", &service.Error{Code: "not_found", Message: fmt.Sprintf("project %d not found", id)}
+	}
+	return p.Slug, err
+}
+
 func truthy(s string) bool { return s == "1" || s == "true" }
 
 // ---- projects ----
@@ -811,7 +826,11 @@ func (a *api) listPages(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return a.svc.WikiPageHeaders(r.Context(), chi.URLParam(r, "id"), p)
+	ref, err := a.pathProject(r)
+	if err != nil {
+		return nil, err
+	}
+	return a.svc.WikiPageHeaders(r.Context(), ref, p)
 }
 
 func (a *api) createPage(r *http.Request) (any, error) {
@@ -831,7 +850,11 @@ func (a *api) createPage(r *http.Request) (any, error) {
 		}
 		md = *in.BodyMD
 	}
-	pg, err := a.svc.CreatePage(r.Context(), service.ActorDenis, chi.URLParam(r, "id"),
+	ref, err := a.pathProject(r)
+	if err != nil {
+		return nil, err
+	}
+	pg, err := a.svc.CreatePage(r.Context(), service.ActorDenis, ref,
 		service.PageInput{Title: in.Title, BodyMD: md, BodyHTML: in.BodyHTML, ParentID: in.ParentID})
 	return created{pg}, err
 }

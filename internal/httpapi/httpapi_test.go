@@ -790,3 +790,33 @@ func TestPushSubscriptionEndpoints(t *testing.T) {
 		t.Fatalf("unsubscribe: %d, left %v", res.StatusCode, m)
 	}
 }
+
+// A numeric {id} in /projects/{id}/pages names that project even when another project's slug is the same digits.
+func TestPagesRESTNumericIDBeatsDigitSlug(t *testing.T) {
+	e := newEnv(t)
+	api := e.srv.URL + "/api"
+	var target, decoy struct{ ID int64 }
+	res := do(t, "POST", api+"/projects", `{"name":"Target","slug":"target","key":"TGT"}`, nil)
+	if res.StatusCode != 201 {
+		t.Fatalf("create target: %d", res.StatusCode)
+	}
+	json.NewDecoder(res.Body).Decode(&target)
+	res = do(t, "POST", api+"/projects", `{"name":"Decoy","slug":"`+id(target.ID)+`","key":"DCY"}`, nil)
+	if res.StatusCode != 201 {
+		t.Fatalf("create decoy with slug %d: %d", target.ID, res.StatusCode)
+	}
+	json.NewDecoder(res.Body).Decode(&decoy)
+
+	if res := do(t, "POST", api+"/projects/"+id(target.ID)+"/pages", `{"title":"Notes"}`, nil); res.StatusCode != 201 {
+		t.Fatalf("create page: %d", res.StatusCode)
+	}
+	if pages, err := e.svc.ListPages(context.Background(), "target"); err != nil || len(pages) != 1 {
+		t.Errorf("target pages = %v, %v; want the new page", pages, err)
+	}
+	if pages, err := e.svc.ListPages(context.Background(), "DCY"); err != nil || len(pages) != 0 {
+		t.Errorf("decoy pages = %v, %v; want none", pages, err)
+	}
+	if res := do(t, "GET", api+"/projects/999999/pages", "", nil); res.StatusCode != 404 {
+		t.Errorf("unknown project id: %d, want 404", res.StatusCode)
+	}
+}
