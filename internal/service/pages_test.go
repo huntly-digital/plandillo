@@ -1,6 +1,7 @@
 package service
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -624,5 +625,32 @@ func TestWikiLiveBlocksPreserveTheirSource(t *testing.T) {
 	titles, codes := parseLinks(body)
 	if !slices.Equal(codes, []string{"ABC-02"}) || !slices.Equal(titles, []string{"old"}) {
 		t.Fatal(titles, codes)
+	}
+}
+
+func TestPageDepthLimit(t *testing.T) {
+	s := newSvc(t)
+	mustProject(t, s, "a")
+	var chain []store.Page // chain[i] sits on level i+1
+	var parent *int64
+	for i := range maxPageDepth {
+		p, err := s.CreatePage(ctx, ActorDenis, "a", PageInput{Title: fmt.Sprintf("L%d", i+1), ParentID: parent})
+		if err != nil {
+			t.Fatalf("level %d: %v", i+1, err)
+		}
+		chain, parent = append(chain, p), &p.ID
+	}
+	_, err := s.CreatePage(ctx, ActorDenis, "a", PageInput{Title: "too deep", ParentID: parent})
+	wantCode(t, err, "validation")
+
+	// A two-level subtree fits under level 8 but not under level 9.
+	root, _ := s.CreatePage(ctx, ActorDenis, "a", PageInput{Title: "R"})
+	if _, err := s.CreatePage(ctx, ActorDenis, "a", PageInput{Title: "RC", ParentID: &root.ID}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.UpdatePage(ctx, ActorDenis, root.ID, PagePatch{ParentID: &chain[maxPageDepth-2].ID})
+	wantCode(t, err, "validation")
+	if _, err := s.UpdatePage(ctx, ActorDenis, root.ID, PagePatch{ParentID: &chain[maxPageDepth-3].ID}); err != nil {
+		t.Fatalf("move under level %d: %v", maxPageDepth-2, err)
 	}
 }

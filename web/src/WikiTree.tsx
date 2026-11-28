@@ -8,6 +8,8 @@ import { Link } from './router'
 import { zoom } from './theme'
 import { cap, MENUITEM } from './ui'
 
+const MAX_DEPTH = 10 // maxPageDepth in internal/service/pages.go
+
 type Anchor = { id: number; shortcut: boolean; x: number; y: number; trigger: HTMLElement }
 type Layout = Parameters<typeof api.setPageLayout>[1]
 type Action = { icon: string; label: string; layout: Layout; disabled?: boolean }
@@ -149,8 +151,19 @@ export function WikiTree({ pages, current, project, leave }: { pages: Page[]; cu
         }}><Icon name="more" size={16} sw={3} /></button>
     </div>
   }
+  // The server caps the tree at MAX_DEPTH levels; anything deeper saved before that renders flat, without recursion.
+  const flat = (parent: number): Page[] => {
+    const out: Page[] = [], stack = [...(kids.get(parent) ?? [])].reverse()
+    for (let p = stack.pop(); p; p = stack.pop()) {
+      out.push(p)
+      stack.push(...[...(kids.get(p.id) ?? [])].reverse())
+    }
+    return out
+  }
   const level = (parent: number | null, depth: number): ReactNode => kids.get(parent)?.map((p) =>
-    <li key={p.id}>{row(p, depth)}{kids.has(p.id) && <ul>{level(p.id, depth + 1)}</ul>}</li>)
+    <li key={p.id}>{row(p, depth)}{kids.has(p.id) && <ul>{depth + 2 < MAX_DEPTH
+      ? level(p.id, depth + 1)
+      : flat(p.id).map((c) => <li key={c.id}>{row(c, depth + 1)}</li>)}</ul>}</li>)
 
   return <nav className="max-h-64 overflow-y-auto min-[900px]:@3xl:max-h-none" aria-label={tr('Страницы')}>
     {pins.length > 0 && <div className="mb-2 border-b border-ln pb-2">

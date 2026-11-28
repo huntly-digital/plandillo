@@ -195,6 +195,14 @@ func (t *Tx) DeletePage(id int64) error {
 	return err
 }
 
+// PageSubtreeHeight counts the levels of page id and its subpages (1 = no subpages), stopping past limit.
+func (t *Tx) PageSubtreeHeight(id int64, limit int) (n int, err error) {
+	err = t.tx.QueryRow(`WITH RECURSIVE sub(id,depth) AS (SELECT id,1 FROM pages WHERE workspace_id=:workspace AND id=?
+		UNION ALL SELECT p.id,sub.depth+1 FROM pages p JOIN sub ON p.parent_id=sub.id WHERE p.workspace_id=:workspace AND sub.depth<=?)
+		SELECT coalesce(max(depth),0) FROM sub`, id, limit).Scan(&n)
+	return n, err
+}
+
 // ReparentPages moves the children of page from under page to (nil = top level).
 func (t *Tx) ReparentPages(from int64, to *int64) error {
 	_, err := t.tx.Exec(`UPDATE pages SET parent_id = ? WHERE workspace_id=:workspace AND parent_id = ?`, to, from)

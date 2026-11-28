@@ -14,6 +14,7 @@ import (
 const (
 	maxPageTitle = 120
 	maxPageBody  = 204800
+	maxPageDepth = 10 // levels of the wiki tree, top level included
 )
 
 type PageInput struct {
@@ -100,8 +101,10 @@ func checkPageBody(body string) error {
 	return nil
 }
 
-// checkPageParent requires a parent of the same project that is not the page itself or its descendant.
-func checkPageParent(tx *store.Tx, projectID, selfID, parentID int64) error {
+// checkPageParent requires a parent of the same project that is not the page itself or its descendant,
+// deep enough to hold a subtree of the given height (1 = a single page).
+func checkPageParent(tx *store.Tx, projectID, selfID, parentID int64, height int) error {
+	depth := 0
 	for cur := parentID; ; {
 		if cur == selfID {
 			return invalid("a page cannot be moved under itself or its own subpage")
@@ -115,6 +118,9 @@ func checkPageParent(tx *store.Tx, projectID, selfID, parentID int64) error {
 		}
 		if p.ProjectID != projectID {
 			return invalid("parent page %d belongs to another project", cur)
+		}
+		if depth++; depth+height > maxPageDepth {
+			return invalid("wiki pages nest at most %d levels deep; choose a parent closer to the top", maxPageDepth)
 		}
 		if p.ParentID == nil {
 			return nil
@@ -187,7 +193,7 @@ func (s *Service) CreatePage(ctx context.Context, actor, projectRef string, in P
 			return err
 		}
 		if in.ParentID != nil {
-			if err := checkPageParent(o.tx, p.ID, 0, *in.ParentID); err != nil {
+			if err := checkPageParent(o.tx, p.ID, 0, *in.ParentID, 1); err != nil {
 				return err
 			}
 		}
@@ -266,11 +272,17 @@ func (s *Service) UpdatePage(ctx context.Context, actor string, id int64, patch 
 			var parent *int64
 			if *patch.ParentID != 0 {
 				parent = patch.ParentID
-				if err := checkPageParent(o.tx, cur.ProjectID, id, *parent); err != nil {
-					return err
-				}
 			}
 			if !samePage(cur.ParentID, parent) {
+				if parent != nil {
+					height, err := o.tx.PageSubtreeHeight(id, maxPageDepth)
+					if err != nil {
+						return err
+					}
+					if err := checkPageParent(o.tx, cur.ProjectID, id, *parent, height); err != nil {
+						return err
+					}
+				}
 				cur.ParentID = parent
 				if cur.Position, err = o.tx.NextPagePosition(cur.ProjectID, parent); err != nil {
 					return err
