@@ -93,6 +93,9 @@ func TestInstallShInstallsAndSignsIn(t *testing.T) {
 // Runs install.ps1 under pwsh (on the CI runner; skipped where PowerShell is missing). Invoke-WebRequest and Copy-Item
 // are shadowed so the fake release is served from disk and the fake plandillo-cli.exe stays executable off Windows.
 func TestInstallPs1InstallsAndSignsIn(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake plandillo-cli.exe is a shell script; the ubuntu job runs this test under pwsh")
+	}
 	pwsh, err := exec.LookPath("pwsh")
 	if err != nil {
 		t.Skip("pwsh is not installed")

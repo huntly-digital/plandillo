@@ -35,6 +35,32 @@ jobs:
           version: v2.20.3
           args: check
 
+  # plandillo-cli ships for macOS and Windows too: run its tests there (install.sh, install.ps1)
+  # and check that the release build starts and reports its version.
+  cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go test ./cmd/plandillo-cli ./internal/cli/...
+      - uses: goreleaser/goreleaser-action@v7.3.0
+        with:
+          version: v2.20.3
+          args: build --snapshot --clean --single-target --id plandillo-cli --output dist/plandillo-cli${{ runner.os == 'Windows' && '.exe' || '' }}
+      - run: |
+          v=$(dist/plandillo-cli version)
+          echo "plandillo-cli version: $v"
+          test -n "$v" && test "$v" != dev
+
   postgres:
     runs-on: ubuntu-latest
     services:
