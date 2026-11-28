@@ -20,6 +20,7 @@ import { zoom } from './theme'
 import { AreaDot, AgentBadge, EmptyState, ErrorState, Menu, PriorityChip, Skeleton, SkeletonRows } from './ui'
 import { useOnline } from './connection'
 import { Wiki } from './Wiki'
+import { closesIssue, useCloseReason } from './CloseReason'
 
 type Group = 'status' | 'priority' | 'area'
 type Sort = 'manual' | 'priority' | 'date'
@@ -441,8 +442,8 @@ function ProjectBoard({ project, onNewTask, wiki }: { project: Project; onNewTas
   )
 
   const move = useMutation({
-    mutationFn: (v: { id: number; code: string; status: string; before?: number; after?: number }) =>
-      api.moveTask(v.code, { status: v.status, before_id: v.before, after_id: v.after }),
+    mutationFn: (v: { id: number; code: string; status: string; before?: number; after?: number; reason?: string }) =>
+      api.moveTask(v.code, { status: v.status, before_id: v.before, after_id: v.after, reason: v.reason }),
     onMutate: async (v) => {
       await qc.cancelQueries({ queryKey: ['tasks', pid] })
       const prev = qc.getQueryData<Task[]>(['tasks', pid])
@@ -458,7 +459,8 @@ function ProjectBoard({ project, onNewTask, wiki }: { project: Project; onNewTas
   })
 
   const onDragStart = (e: DragStartEvent) => setDragId(Number(e.active.id))
-  const onDragEnd = (e: DragEndEvent) => {
+  const [askReason, reasonDialog] = useCloseReason()
+  const onDragEnd = async (e: DragEndEvent) => {
     setDragId(null)
     const { active, over } = e
     if (!over) return
@@ -481,7 +483,13 @@ function ProjectBoard({ project, onNewTask, wiki }: { project: Project; onNewTas
     }
     if (sort !== 'manual') { before = undefined; after = undefined } // a sorted column has no manual order
     if (targetKey === task.status && before === undefined && after === undefined) return
-    move.mutate({ id: task.id, code: task.code, status: targetKey, before, after })
+    let reason: string | undefined
+    if (closesIssue(task, meta.statuses.find((s) => s.key === targetKey))) {
+      const r = await askReason(task.title)
+      if (!r) return
+      reason = r
+    }
+    move.mutate({ id: task.id, code: task.code, status: targetKey, before, after, reason })
   }
 
   const dragged = tasks.find((t) => t.id === dragId)
@@ -496,6 +504,7 @@ function ProjectBoard({ project, onNewTask, wiki }: { project: Project; onNewTas
 
   return (
     <>
+      {reasonDialog}
       <header className="flex flex-col gap-2 px-4 pt-4 sm:gap-3.5 sm:px-7 sm:pt-[22px] border-b border-ln">
         <div className="flex flex-wrap items-center gap-3.5">
           <ProjectTile project={project} size={40} radius={11} />

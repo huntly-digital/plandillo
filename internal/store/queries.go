@@ -509,6 +509,13 @@ func (t *Tx) CountTasksInStatus(statusID int64) (n int, err error) {
 	return
 }
 
+// CountIssuesInStatus counts live issues (issue_kind set or area "issue") in one status.
+func (t *Tx) CountIssuesInStatus(statusID int64) (n int, err error) {
+	err = t.tx.QueryRow(`SELECT count(*) FROM tasks WHERE workspace_id=:workspace AND status_id = ? AND deleted_at IS NULL
+		AND (issue_kind <> '' OR area = 'issue')`, statusID).Scan(&n)
+	return
+}
+
 // MoveStatusTasks re-homes every task (trash included) of one status; positions go to the end of the target column.
 func (t *Tx) MoveStatusTasks(from, to int64, toDone bool) error {
 	var max float64

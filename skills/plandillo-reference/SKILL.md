@@ -29,7 +29,7 @@ Every tool below works the same over MCP and through `plandillo-cli` (see **Use 
 | `create_project` | `name`, optional `key`, `slug`, `icon`, `color`, `description` | Create a project when requested. The server can derive the key. The UI handles renaming and archiving. |
 | `create_tasks` | `tasks` array, each item needs `project` and `title` | 1–100 items in one transaction. Returns IDs and titles in input order. Use `ref` on an epic and `parent_ref` on later children in the same batch, or `parent` for an existing epic. One subtask level within one project. |
 | `update_task` | `id` and changed fields, e.g. `description_md`, `title`, `priority`, `area`, `custom`, `planned_for`, `parent` | Omitted fields stay. An empty date clears the plan date, an empty parent detaches a subtask, and a null custom value clears that field. Read the latest description before replacing it. |
-| `move_tasks` | `ids` array and at least one of `status`, `planned_for`, `project` | 1–100 IDs; a repeated ID (code or number) counts once. Returns the count of tasks that actually changed: a task already in the target status, date and project is skipped. Moving across projects gives tasks new codes and moves an epic's children too. Look up the new codes in the destination board. When an agent moves or creates a task in a done-category status, the owner can receive a push notification, so do it only after the checks passed. |
+| `move_tasks` | `ids` array and at least one of `status`, `planned_for`, `project`; `reason` when closing an issue | 1–100 IDs; a repeated ID (code or number) counts once. Returns the count of tasks that actually changed: a task already in the target status, date and project is skipped. Moving across projects gives tasks new codes and moves an epic's children too. Look up the new codes in the destination board. When an agent moves or creates a task in a done-category status, the owner can receive a push notification, so do it only after the checks passed. Moving an open issue (from `report_issue`) to a done-category status needs `reason`: why it is closed, saved as its note. Without it the call fails and nothing moves. |
 | `add_note` | `task_id`, `body_md` | Append a decision or result to the task. Keep changes to the plan in the description. |
 | `report_issue` | `project`, `title`, `observation`, optional `source_task`, `existing_issue`, `kind`, `priority` | Returns the issue ID and whether it was created or evidence was added. Same open title within a project is reused. Kinds are `problem`, `unverified`, `decision`, `blocker`. |
 | `carry_over` | `from`, `to` as YYYY-MM-DD | Moves **all** open tasks planned for the source date across the workspace. For specific tasks, use `move_tasks` with their IDs. |
@@ -78,6 +78,7 @@ plandillo-cli --agent claude get_today
 plandillo-cli search --q "release checklist" --limit 5
 plandillo-cli create_tasks @tasks.json
 plandillo-cli move_tasks --ids '["TRK-07","TRK-08"]' --status done
+plandillo-cli move_tasks --ids '["TRK-12"]' --status done --reason 'Fixed in 1a2b3c4, test added'
 plandillo-cli add_note --task_id TRK-07 --body_md "Tests pass on macOS and Linux."
 echo '{"project":"TRK","title":"Release notes","text":"## 1.2\n- CLI"}' | plandillo-cli append_to_page -
 plandillo-cli code 'return (await codemode.get_board({project: "TRK"})).doing?.length ?? 0'

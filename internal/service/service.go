@@ -873,7 +873,10 @@ type Changes struct {
 	ParentRef     *string        `json:"parent"`
 	Status        *string        `json:"status"`
 	ProjectID     *int64         `json:"project_id"`
+	Reason        string         `json:"reason"` // required when an open issue moves to a done status; saved as a note
 }
+
+func isIssue(t store.Task) bool { return t.IssueKind != "" || t.Area == "issue" }
 
 func setStatus(t *store.Task, st store.Status) {
 	t.StatusID, t.Status, t.StatusName, t.StatusCategory = st.ID, st.Key, st.Name, st.Category
@@ -1134,8 +1137,20 @@ func apply(o *op, t *store.Task, c Changes) (diff, error) {
 	if err := ensureLabel(o.tx, t.ProjectID, t.Area); err != nil {
 		return nil, err
 	}
+	closing := isIssue(old) && old.StatusCategory != "done" && t.StatusCategory == "done"
+	if closing && strings.TrimSpace(c.Reason) == "" {
+		return nil, invalid("a reason is required to close an issue: pass reason")
+	}
 	if err := o.tx.UpdateTask(*t); err != nil {
 		return nil, err
+	}
+	if closing {
+		if err := o.tx.SetIssueAttention(t.ID, t.IssueKind, nil); err != nil {
+			return nil, err
+		}
+		if err := issueNote(o, *t, strings.TrimSpace(c.Reason)); err != nil {
+			return nil, err
+		}
 	}
 	if t.ProjectID != old.ProjectID {
 		kids, err := o.tx.ListTasks(store.TaskFilter{ParentID: t.ID, IncludeDone: true})
@@ -1263,6 +1278,7 @@ type MoveInput struct {
 	BeforeID  int64  `json:"before_id"` // place directly above this task
 	AfterID   int64  `json:"after_id"`  // place directly below this task
 	ProjectID int64  `json:"project_id"`
+	Reason    string `json:"reason"` // required when an open issue moves to a done status
 }
 
 // MoveTask is drag-n-drop: change column and/or position inside a column.
@@ -1271,7 +1287,7 @@ func (s *Service) MoveTask(ctx context.Context, actor string, ref string, in Mov
 		if t, err = liveTask(o.tx, ref); err != nil {
 			return err
 		}
-		c := Changes{}
+		c := Changes{Reason: in.Reason}
 		if in.Status != "" {
 			c.Status = &in.Status
 		}
@@ -1348,6 +1364,7 @@ type BulkMove struct {
 	Status     *string // status key
 	PlannedFor *string // "" clears
 	Project    *string // id, slug or key
+	Reason     string  // why open issues among the tasks are closed
 }
 
 func checkBulk(refs []string) error {
@@ -1363,7 +1380,7 @@ func (s *Service) MoveTasks(ctx context.Context, actor string, refs []string, in
 		return 0, err
 	}
 	err = s.write(ctx, actor, func(o *op) error {
-		c := Changes{Status: in.Status, PlannedFor: in.PlannedFor}
+		c := Changes{Status: in.Status, PlannedFor: in.PlannedFor, Reason: in.Reason}
 		if in.Project != nil {
 			p, err := resolveProject(o.tx, *in.Project)
 			if err != nil {

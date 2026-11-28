@@ -16,7 +16,7 @@ Use the user's language. For a question, read only. If the user opts out of trac
 
 - Read the latest `get_task` before `update_task` replaces the checklist; keep the user's edits. Use `add_note` for decisions, obstacles and results.
 - Record each bug, risk or decision you notice at once with `report_issue`, without asking: project, title, observation, `source_task`. Use `kind: "unverified"` for a suspicion, `existing_issue` to add evidence. Keep the ID.
-- At handoff, tick verified steps and note the checks and what remains. Move to the completed status only when the work and its checks passed: the owner may get a notification. A small finished item can be one `create_tasks` call.
+- At handoff, tick verified steps and note the checks and what remains. Move to the completed status only once the work and its checks passed (the owner may be notified); an issue also needs `reason`. A small finished item can be one `create_tasks` call.
 
 ## Offer the next step
 

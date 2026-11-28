@@ -23,7 +23,7 @@ var MCPTools = []ToolInfo{
 	{"update_task", "write", "Edit task fields by ID such as TRK-07. Omitted fields stay as they are. planned_for \"\" clears the date, " +
 		"parent \"\" detaches from the parent. custom is keyed by field name. Status and project change via move_tasks."},
 	{"move_tasks", "write", "Change status (key), planned date and/or project of up to 100 tasks at once; each task changes once. Moved tasks go to the end of the " +
-		"target column. planned_for \"\" clears the date."},
+		"target column. planned_for \"\" clears the date. An open issue needs reason to move to a done status; it is saved as a note."},
 	{"publish_html", "write", "Publish a versioned interactive HTML document on a task or wiki page."},
 	{"read_html", "read", "Read a saved HTML document, including source, by ID and optional version."},
 	{"report_issue", "write", "Immediately record a finding, link its source task, or add evidence to an existing open issue. Returns the issue ID."},

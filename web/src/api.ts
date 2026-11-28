@@ -399,7 +399,7 @@ export const api = {
   tasks: (project: string) => listPages<Task>(`/api/tasks?project=${encodeURIComponent(project)}&include_done=1&summary=1`),
   createTask: (b: NewTask) => req<Task>('POST', '/api/tasks', b),
   updateTask: (ref: string | number, b: Record<string, unknown>) => req<Task>('PATCH', `/api/tasks/${ref}`, b),
-  moveTask: (ref: string | number, b: { status?: string; before_id?: number; after_id?: number }) =>
+  moveTask: (ref: string | number, b: { status?: string; before_id?: number; after_id?: number; reason?: string }) =>
     req<Task>('POST', `/api/tasks/${ref}/move`, b),
   carryOver: (from: string, to: string) => req<{ moved: number }>('POST', '/api/tasks/carry-over', { from, to }),
   views: (project: number) => req<View[]>('GET', `/api/views?project=${project}`),

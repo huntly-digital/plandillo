@@ -272,6 +272,7 @@ export const MESSAGES: Record<string, [en: string, uk: string]> = {
   'Отложить': ['Snooze', 'Відкласти'],
   'Вернуть в очередь': ['Return to the queue on', 'Повернути до черги'],
   'Причина закрытия': ['Reason for closing', 'Причина закриття'],
+  'Почему закрывается замечание «{title}»?': ['Why is the issue “{title}” being closed?', 'Чому закривається зауваження «{title}»?'],
   'Загрузить иконку': ['Upload icon', 'Завантажити іконку'],
   'PNG, JPEG, WebP или SVG до 2 МБ': ['PNG, JPEG, WebP or SVG up to 2 MB', 'PNG, JPEG, WebP або SVG до 2 МБ'],
   'Выберите PNG, JPEG, WebP или SVG до 2 МБ.': ['Choose a PNG, JPEG, WebP or SVG up to 2 MB.', 'Виберіть PNG, JPEG, WebP або SVG до 2 МБ.'],

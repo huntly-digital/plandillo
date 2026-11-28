@@ -189,6 +189,13 @@ func (s *Service) DeleteStatus(ctx context.Context, actor string, id, moveTo int
 			if err != nil || to.ProjectID != st.ProjectID || to.ID == id {
 				return invalid("move_to must be another status of the same project")
 			}
+			if to.Category == "done" && st.Category != "done" {
+				if k, err := o.tx.CountIssuesInStatus(id); err != nil {
+					return err
+				} else if k > 0 {
+					return invalid("status %q holds %d open issues: close each with a reason, or move the tasks to a status that is not done", st.Name, k)
+				}
+			}
 			if err := o.tx.MoveStatusTasks(id, to.ID, to.Category == "done"); err != nil {
 				return err
 			}

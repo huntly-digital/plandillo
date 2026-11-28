@@ -76,3 +76,57 @@ func TestIssueReportAndTriage(t *testing.T) {
 		t.Fatal(r, err)
 	}
 }
+
+// Every path that moves an open issue to a done status needs the reason that triage needs, and saves it as a note.
+func TestClosingIssueNeedsReasonOnEveryPath(t *testing.T) {
+	s := newSvc(t)
+	p := mustProject(t, s, "qa")
+	r, err := s.ReportIssue(ctx, "codex", ReportIssueInput{Project: "qa", Title: "Flaky export", Observation: "CSV is empty"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := mustTasks(t, s, ActorDenis, NewTask{Project: "qa", Title: "Ordinary"})[0]
+	done := "done"
+
+	_, err = s.MoveTasks(ctx, "claude", []string{r.ID}, BulkMove{Status: &done})
+	wantCode(t, err, "validation")
+	_, err = s.MoveTask(ctx, ActorDenis, r.ID, MoveInput{Status: done})
+	wantCode(t, err, "validation")
+	_, err = s.UpdateTask(ctx, ActorDenis, r.ID, Changes{Status: &done, Reason: "  "})
+	wantCode(t, err, "validation")
+	if n, err := s.MoveTasks(ctx, "claude", []string{plain.Code}, BulkMove{Status: &done}); err != nil || n != 1 {
+		t.Fatalf("ordinary task closes without a reason: %d %v", n, err)
+	}
+
+	// Deleting a status must not close its open issues in bulk.
+	sts, _ := s.ListStatuses(ctx, p.ID)
+	var doingID, doneID int64
+	for _, st := range sts {
+		switch st.Key {
+		case "doing":
+			doingID = st.ID
+		case "done":
+			doneID = st.ID
+		}
+	}
+	doing := "doing"
+	if _, err := s.MoveTasks(ctx, "claude", []string{r.ID}, BulkMove{Status: &doing}); err != nil {
+		t.Fatal(err)
+	}
+	wantCode(t, s.DeleteStatus(ctx, ActorDenis, doingID, doneID), "validation")
+
+	if n, err := s.MoveTasks(ctx, "claude", []string{r.ID}, BulkMove{Status: &done, Reason: "Fixed in 1a2b3c4"}); err != nil || n != 1 {
+		t.Fatalf("close with reason: %d %v", n, err)
+	}
+	d, err := s.GetTask(ctx, r.ID, 20)
+	saved := false
+	for _, n := range d.Notes {
+		saved = saved || n.BodyMD == "Fixed in 1a2b3c4"
+	}
+	if err != nil || d.StatusCategory != "done" || !saved {
+		t.Fatalf("closed issue %+v notes %+v %v", d.Task, d.Notes, err)
+	}
+	if rows, err := s.Attention(ctx); err != nil || len(rows) != 0 {
+		t.Fatalf("attention after close: %+v %v", rows, err)
+	}
+}

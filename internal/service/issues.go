@@ -155,13 +155,10 @@ func (s *Service) TriageIssue(ctx context.Context, ref string, in TriageInput) e
 			}
 			return o.log("updated", t.ID, t.ProjectID, diff{"attention_after": {t.AttentionAfter, in.Until}})
 		}
-		category := "doing"
+		category, reason := "doing", ""
 		switch in.Action {
 		case "close":
-			category = "done"
-			if strings.TrimSpace(in.Reason) == "" {
-				return invalid("a reason is required to close an issue")
-			}
+			category, reason = "done", in.Reason // apply requires it and saves it as a note
 		case "take":
 		default:
 			return invalid("action must be take, snooze or close")
@@ -174,20 +171,14 @@ func (s *Service) TriageIssue(ctx context.Context, ref string, in TriageInput) e
 			if st.Category != category {
 				continue
 			}
-			d, err := apply(o, &t, Changes{Status: &st.Key})
+			d, err := apply(o, &t, Changes{Status: &st.Key, Reason: reason})
 			if err != nil {
 				return err
 			}
 			if err = o.tx.SetIssueAttention(t.ID, t.IssueKind, nil); err != nil {
 				return err
 			}
-			if err = o.log("updated", t.ID, t.ProjectID, d); err != nil {
-				return err
-			}
-			if in.Action == "close" {
-				return issueNote(o, t, strings.TrimSpace(in.Reason))
-			}
-			return nil
+			return o.log("updated", t.ID, t.ProjectID, d)
 		}
 		return invalid("project has no status in category %q", category)
 	})

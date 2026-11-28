@@ -613,13 +613,14 @@ type moveTasksIn struct {
 	Status     *string  `json:"status,omitempty" jsonschema:"status key of the project"`
 	PlannedFor *string  `json:"planned_for,omitempty" jsonschema:"YYYY-MM-DD, or empty string to clear"`
 	Project    *string  `json:"project,omitempty" jsonschema:"target project key, slug or id; subtasks follow their epic and tasks get new IDs"`
+	Reason     string   `json:"reason,omitempty" jsonschema:"why: required when an open issue moves to a done status, saved as its note"`
 }
 
 func (t *tools) moveTasks(ctx context.Context, in moveTasksIn) (any, error) {
 	if in.Status == nil && in.PlannedFor == nil && in.Project == nil {
 		return nil, fmt.Errorf("give at least one of status, planned_for, project")
 	}
-	n, err := t.svc.MoveTasks(ctx, actor(ctx), in.IDs, service.BulkMove{Status: in.Status, PlannedFor: in.PlannedFor, Project: in.Project})
+	n, err := t.svc.MoveTasks(ctx, actor(ctx), in.IDs, service.BulkMove{Status: in.Status, PlannedFor: in.PlannedFor, Project: in.Project, Reason: in.Reason})
 	if err != nil {
 		return nil, err
 	}

@@ -6,6 +6,7 @@ import {
   type Activity, type Field, type Status, type TaskDetail, addDays, api, fmtDay, fmtStamp, isoDay, statusChip, statusColor, todayStr,
   useProjects, isAgent, useProjectsMeta, useWho,
 } from './api'
+import { closesIssue, useCloseReason } from './CloseReason'
 import { HtmlDocuments } from './HtmlDocuments'
 import { Icon, ProjectTile } from './icons'
 import { locale, tr } from './i18n'
@@ -124,6 +125,7 @@ function PanelBody({ code, mode, onClose }: { code: string; mode: 'drawer' | 'pa
     navigator.share({ title: d?.title ?? code, url }).catch((e: Error) => { if (e.name !== 'AbortError') copy() })
   }
 
+  const [askReason, reasonDialog] = useCloseReason()
   const patch = useMutation({
     mutationFn: (b: Record<string, unknown>) => api.updateTask(code, b),
     onMutate: async (b) => {
@@ -187,7 +189,15 @@ function PanelBody({ code, mode, onClose }: { code: string; mode: 'drawer' | 'pa
       <div className={'flex flex-col gap-[26px] px-9 pt-[26px] pb-10 max-[640px]:px-4 max-[640px]:pt-5 max-[640px]:pb-8' + (mode === 'page' ? ' mx-auto w-full max-w-[860px]' : '')}>
         <Title d={d!} readOnly={readOnly} onSave={(title) => patch.mutate({ title })} />
         {err && <div className={ERR} role="alert">{err}</div>}
-        <Properties d={d!} statuses={meta?.statuses ?? []} labels={meta?.labels ?? []} fields={meta?.fields ?? []} readOnly={readOnly} onPatch={(b) => patch.mutate(b)} />
+        <Properties d={d!} statuses={meta?.statuses ?? []} labels={meta?.labels ?? []} fields={meta?.fields ?? []} readOnly={readOnly} onPatch={async (b) => {
+          if (closesIssue(d!, meta?.statuses.find((s) => s.key === b.status))) {
+            const reason = await askReason(d!.title)
+            if (!reason) return
+            b = { ...b, reason }
+          }
+          patch.mutate(b)
+        }} />
+        {reasonDialog}
         <Description d={d!} readOnly={readOnly} onSave={(description_md) => patch.mutate({ description_md })} />
         {!d!.parent_id && <Subtasks d={d!} statuses={meta?.statuses ?? []} projectKey={project?.key} readOnly={readOnly} />}
         <Notes d={d!} readOnly={readOnly} />

@@ -6,6 +6,7 @@ import {
 } from './api'
 import { Icon, ProjectTile } from './icons'
 import { plural, tr } from './i18n'
+import { closesIssue, useCloseReason } from './CloseReason'
 import { useFresh } from './live'
 import { Link, hrefWith, navigate, scrollToSection, useRoute } from './router'
 import { AreaDot, AgentBadge, ConfirmButton, ErrorState, Menu, PriorityChip, SkeletonRows, btn, btnPri, btnSq, cap, kbdPri, mc } from './ui'
@@ -151,7 +152,7 @@ export function Today({ onNewTask }: { onNewTask: (o: { project?: Project; date:
   const meta = useProjectsMeta((data?.projects ?? []).map((p) => p.id))
 
   const cycle = useMutation({
-    mutationFn: ({ t, status }: { t: Task; status: string }) => api.moveTask(t.code, { status }),
+    mutationFn: ({ t, status, reason }: { t: Task; status: string; reason?: string }) => api.moveTask(t.code, { status, reason }),
     onMutate: async ({ t, status }) => {
       await qc.cancelQueries({ queryKey: key })
       const prev = qc.getQueryData<TodayData>(key)
@@ -163,9 +164,12 @@ export function Today({ onNewTask }: { onNewTask: (o: { project?: Project; date:
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(key, ctx.prev),
     onSettled: () => qc.invalidateQueries(),
   })
-  const onCycle = (t: Task) => {
+  const [askReason, reasonDialog] = useCloseReason()
+  const onCycle = async (t: Task) => {
     const st = nextStatus(t, meta[t.project_id])
-    if (st) cycle.mutate({ t, status: st.key })
+    if (!st) return
+    const reason = closesIssue(t, st) ? await askReason(t.title) : undefined
+    if (reason !== null) cycle.mutate({ t, status: st.key, reason })
   }
 
   const carry = useMutation({
@@ -202,6 +206,7 @@ export function Today({ onNewTask }: { onNewTask: (o: { project?: Project; date:
 
   return (
     <>
+      {reasonDialog}
       <header className="flex flex-wrap items-center gap-2 px-4 pt-4 pb-2 sm:gap-3.5 sm:px-8 sm:pt-6 sm:pb-4">
         <div className="flex flex-col gap-0.5 basis-full min-w-0 sm:flex-[1_1_260px]">
           <h1 className="text-2xl font-bold tracking-tight">{isToday ? tr('Сегодня') : fmtLongDay(date)}</h1>
