@@ -203,18 +203,37 @@ func TestRunnerReportsFailedTurn(t *testing.T) {
 func TestRunnerConfigAndAuth(t *testing.T) {
 	b, checkout, _, _ := runnerBoardWithLaunch(t)
 	path := b.env["PLANDILLO_RUNNER_CONFIG"]
-	for _, cfg := range []string{`{"repos":{"acme/app":"` + checkout + `"}}`, `{"token":"plr_x","repos":{"acme/app":"relative"}}`, `{"token":"plr_x","repos":{}}`} {
-		if err := os.WriteFile(path, []byte(cfg), 0o600); err != nil {
+	write := func(cfg map[string]any) {
+		t.Helper()
+		data, err := json.Marshal(cfg) // escapes Windows paths
+		if err != nil {
 			t.Fatal(err)
 		}
-		if code, _, errs := b.run("", "runner"); code != exitUsage {
-			t.Fatalf("%s: exit %d %s", cfg, code, errs)
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(path, []byte(`{"token":"plr_revoked","repos":{"acme/app":"`+checkout+`"}}`), 0o600); err != nil {
-		t.Fatal(err)
+	// A runner that keeps retrying would hang the test; the deadline makes it fail with what it saw instead.
+	run := func() (int, string) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		var out, errb bytes.Buffer
+		code := Run(ctx, []string{"runner"}, strings.NewReader(""), &out, &errb, func(k string) string { return b.env[k] })
+		return code, errb.String()
 	}
-	if code, _, errs := b.run("", "runner"); code != exitAuth || !strings.Contains(errs, "unauthorized") {
+	for _, cfg := range []map[string]any{
+		{"repos": map[string]string{"acme/app": checkout}},
+		{"token": "plr_x", "repos": map[string]string{"acme/app": "relative"}},
+		{"token": "plr_x", "repos": map[string]string{}},
+	} {
+		write(cfg)
+		if code, errs := run(); code != exitUsage {
+			t.Fatalf("%v: exit %d %s", cfg, code, errs)
+		}
+	}
+	write(map[string]any{"token": "plr_revoked", "repos": map[string]string{"acme/app": checkout}})
+	if code, errs := run(); code != exitAuth || !strings.Contains(errs, "unauthorized") {
 		t.Fatalf("wrong token: exit %d %s", code, errs)
 	}
 }
