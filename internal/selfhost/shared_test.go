@@ -227,3 +227,29 @@ func TestSharedSQLiteBackupRestoresOwnerAndContent(t *testing.T) {
 		}
 	}
 }
+
+// PLD-87: the shared catalog creates an account and its first workspace in one transaction, so a workspace whose rows
+// are missing after an incomplete restore must fail to open; nothing may recreate it empty.
+func TestSharedMissingWorkspaceIsNotRecreated(t *testing.T) {
+	s := sharedServer(t)
+	_, space := s.addUser("alice")
+	ctx := context.Background()
+	if _, err := s.db.Connection().ExecContext(ctx, "DELETE FROM workspaces WHERE owner_user_id=?", space.OwnerID); err != nil {
+		t.Fatal(err)
+	}
+	s.ws.forgetOwner(space.OwnerID) // as after a restart on the restored database
+	u, err := s.db.ByID(space.OwnerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ws.Open(ctx, u); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("open: %v, want not found", err)
+	}
+	if rec := s.login("alice", testPassword, nil); rec.Code == 200 {
+		t.Fatal("login succeeded without a workspace")
+	}
+	var n int
+	if err = s.db.Connection().QueryRowContext(ctx, "SELECT count(*) FROM workspaces WHERE owner_user_id=?", space.OwnerID).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("workspaces recreated: %d %v", n, err)
+	}
+}
