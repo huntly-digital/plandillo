@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"time"
 
@@ -16,7 +15,7 @@ import (
 )
 
 // backupName matches the files store.Backup writes; anything else in the directory is never listed or served.
-var backupName = regexp.MustCompile(`^plandillo-\d{8}-\d{4}\.db$`)
+var backupName = store.BackupName
 
 type backupFile struct {
 	Name      string    `json:"name"`

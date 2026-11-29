@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -246,6 +247,10 @@ func (s *Store) withTx(ctx context.Context, begin func(context.Context, int64) (
 // BackupKeep is how many automatic SQLite snapshots the server retains.
 const BackupKeep = 14
 
+// BackupName matches the snapshots Backup writes. Only these rotate: copies taken before a migration
+// share the directory and the plandillo- prefix but stay until the operator removes them.
+var BackupName = regexp.MustCompile(`^plandillo-\d{8}-\d{4}\.db$`)
+
 // Backup writes a VACUUM INTO copy named plandillo-YYYYMMDD-HHMM.db and keeps the newest `keep` copies.
 func (s *Store) Backup(dir string, keep int, now time.Time) (string, error) {
 	if s.db.Postgres {
@@ -283,9 +288,15 @@ func (s *Store) Backup(dir string, keep int, now time.Time) (string, error) {
 			return "", err
 		}
 	}
-	old, err := filepath.Glob(filepath.Join(dir, "plandillo-*.db"))
+	matches, err := filepath.Glob(filepath.Join(dir, "plandillo-*.db"))
 	if err != nil {
 		return path, err
+	}
+	var old []string
+	for _, m := range matches {
+		if BackupName.MatchString(filepath.Base(m)) {
+			old = append(old, m)
+		}
 	}
 	sort.Strings(old) // timestamped names sort chronologically
 	for len(old) > keep {
