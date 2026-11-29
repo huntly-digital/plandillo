@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react'
+import { CodexRunner } from './codex'
 import { Icon } from './icons'
 import { tr } from './i18n'
 import { Select } from './ui'
@@ -184,6 +185,7 @@ export function McpAgent() {
           <pre className={PRE}>{HOOK}</pre>
         </details>
       )}
+      <CodexRunner />
     </section>
   )
 }

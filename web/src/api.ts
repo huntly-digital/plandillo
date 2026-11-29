@@ -61,6 +61,12 @@ export type Note = { id: number; task_id: number; author: string; body_md: strin
 export type AttentionItem = Pick<Task, 'id' | 'code' | 'title' | 'status_name' | 'status_category' | 'priority' | 'issue_kind' | 'report_count'> & { project: string }
 export type HTMLDocumentInfo = { id: number; title: string; version: number; author: string; created_at: string }
 export type TaskImage = { id: number; type: string; bytes: number; hash: string; author: string; created_at: string }
+/** A "Run in Codex" request that plandillo-cli runner on the owner's computer claims. */
+export type Launch = {
+  id: number; task: string; repo: string; state: 'queued' | 'claimed' | 'running' | 'done' | 'failed' | 'cancelled' | 'expired'
+  runner: string; thread_id: string; error: string; created_at: string; updated_at: string
+}
+type RunnerStatus = { configured: boolean; created_at?: string; seen_at?: string }
 export type TaskDetail = Task & { documents?: HTMLDocumentInfo[]; images?: TaskImage[]; subtasks: Task[]; notes: Note[]; activity: Activity[] }
 /** The image's address; ?v=<content hash> lets the browser keep it. */
 export const imageUrl = (m: TaskImage) => workspaceApi(`/api/task-images/${m.id}?v=${m.hash}`)
@@ -443,6 +449,12 @@ export const api = {
   addNote: (ref: string, body_md: string) => req<Note>('POST', `/api/tasks/${ref}/notes`, { body_md }),
   addTaskImage: (ref: string, data: string) => req<TaskImage>('POST', `/api/tasks/${encodeURIComponent(ref)}/images`, { data }),
   taskPages: (ref: string) => req<TaskPage[]>('GET', `/api/tasks/${ref}/pages`),
+  taskLaunch: (ref: string) => req<Launch | null>('GET', `/api/tasks/${ref}/launch`),
+  queueLaunch: (ref: string, prompt: string) => req<Launch>('POST', `/api/tasks/${ref}/launch`, { prompt }),
+  cancelLaunch: (ref: string) => req<Launch>('DELETE', `/api/tasks/${ref}/launch`),
+  runnerStatus: () => req<RunnerStatus>('GET', '/api/runner-token'),
+  createRunnerToken: () => req<{ token: string }>('POST', '/api/runner-token'),
+  revokeRunnerToken: () => req<void>('DELETE', '/api/runner-token'),
   pages: (pid: number) => listPages<Page>(`/api/projects/${pid}/pages`),
   page: wikiPage,
   createPage: (pid: number, b: { title: string; body_md?: string; body_html?: string; parent_id?: number }) => req<Page>('POST', `/api/projects/${pid}/pages`, b),

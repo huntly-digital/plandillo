@@ -7,6 +7,7 @@ import {
   useProjects, isAgent, useProjectsMeta, useWho,
 } from './api'
 import { closesIssue, useCloseReason } from './CloseReason'
+import { CodexLaunch, codexPrompt } from './codex'
 import { HtmlDocuments } from './HtmlDocuments'
 import { Icon, ProjectTile } from './icons'
 import { locale, tr } from './i18n'
@@ -26,9 +27,7 @@ const HEAD_BTN = 'inline-flex size-8 items-center justify-center whitespace-nowr
 /** A new Codex desktop chat in the project's repository with the task prefilled; the user sends it
  * (codex://new, learn.chatgpt.com/docs/reference/commands). The prompt carries the card link, never a token. */
 function codexLink(repo: string, code: string) {
-  const prompt = tr('Возьми в работу задачу {code} из Plandillo ({url}). Прочитай именно её через Plandillo MCP: get_task с id {code}. Работай по skill plandillo и, начиная работу, переведи задачу в активный статус через move_tasks (обычно doing).',
-    { code, url: location.origin + workspacePath('/t/' + code) })
-  return `codex://new?prompt=${encodeURIComponent(prompt)}&originUrl=${encodeURIComponent(repo)}`
+  return `codex://new?prompt=${encodeURIComponent(codexPrompt(code))}&originUrl=${encodeURIComponent(repo)}`
 }
 const CHIP = 'inline-flex h-[26px] items-center gap-[7px] rounded-[7px] px-2.5 text-[13px] font-medium'
 const PKBTN = 'inline-flex cursor-pointer rounded-[7px] bg-transparent p-0 hover:opacity-[.85]'
@@ -199,6 +198,7 @@ function PanelBody({ code, mode, onClose }: { code: string; mode: 'drawer' | 'pa
           <button type="button" className={BTN} disabled={restore.isPending} onClick={() => restore.mutate()}>{tr('Восстановить')}</button>
         </div>
       )}
+      {project?.repo && !readOnly && <CodexLaunch code={d!.code} />}
       <div className={'flex flex-col gap-[26px] px-9 pt-[26px] pb-10 max-[640px]:px-4 max-[640px]:pt-5 max-[640px]:pb-8' + (mode === 'page' ? ' mx-auto w-full max-w-[860px]' : '')}>
         <Title d={d!} readOnly={readOnly} onSave={(title) => patch.mutate({ title })} />
         {err && <div className={ERR} role="alert">{err}</div>}
