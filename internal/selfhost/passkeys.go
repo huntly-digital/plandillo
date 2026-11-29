@@ -94,6 +94,12 @@ type passkeyRequest struct {
 	name    string
 }
 
+const (
+	maxPendingPasskeys      = 1024 // all unfinished ceremonies
+	maxPendingRegistrations = 256  // the rest stays free for sign-in
+	maxRegistrationsPerUser = 4
+)
+
 type passkeyRequests struct {
 	mu      sync.Mutex
 	pending map[string]passkeyRequest
@@ -117,15 +123,21 @@ func (s *passkeyRequests) begin(w http.ResponseWriter, r *http.Request, flow pas
 	if s.pending == nil {
 		s.pending = make(map[string]passkeyRequest)
 	}
-	for k, old := range s.pending {
-		if !now.Before(old.expires) {
-			delete(s.pending, k)
-		}
-	}
 	if old, err := r.Cookie(c.Name); err == nil {
 		delete(s.pending, old.Value)
 	}
-	if len(s.pending) >= 1024 {
+	regs, mine := 0, 0
+	for k, old := range s.pending {
+		if !now.Before(old.expires) {
+			delete(s.pending, k)
+		} else if old.owner.ID != 0 {
+			regs++
+			if old.owner.ID == flow.owner.ID {
+				mine++
+			}
+		}
+	}
+	if len(s.pending) >= maxPendingPasskeys || flow.owner.ID != 0 && (regs >= maxPendingRegistrations || mine >= maxRegistrationsPerUser) {
 		s.mu.Unlock()
 		writeError(w, 429, "rate_limited", "too many pending passkey requests")
 		return

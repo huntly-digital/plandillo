@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"plandillo/internal/auth"
 )
 
 func TestPasskeyTrustedOrigins(t *testing.T) {
@@ -125,5 +127,42 @@ func TestPasskeyEnrollmentRequiresSessionAndPassword(t *testing.T) {
 	}
 	if rec = s.do("POST", "/api/auth/passkeys/login/finish", "{}", nil, origin); rec.Code != 401 || sessionCookie(rec) != nil {
 		t.Fatal("issued a session without verification")
+	}
+}
+
+// One account cannot use up the ceremony store: registrations are capped per user and overall, sign-in keeps room.
+func TestPasskeyRegistrationCapacity(t *testing.T) {
+	sites, err := PasskeySites([]string{"localhost"}, ":7777", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := sites["http://localhost:7777"]
+	var flows passkeyRequests
+	begin := func(userID int64) int {
+		w := httptest.NewRecorder()
+		flow := passkeyRequest{site: site}
+		flow.owner.User = auth.User{ID: userID}
+		flows.begin(w, httptest.NewRequest("POST", "http://localhost:7777/", nil), flow, nil)
+		return w.Code
+	}
+	for range maxRegistrationsPerUser {
+		if code := begin(1); code != 200 {
+			t.Fatalf("registration within the per-user cap: %d", code)
+		}
+	}
+	if code := begin(1); code != 429 {
+		t.Fatalf("registration past the per-user cap: %d, want 429", code)
+	}
+	if code := begin(2); code != 200 {
+		t.Fatalf("another user is blocked: %d", code)
+	}
+	for id := int64(3); len(flows.pending) < maxPendingRegistrations; id++ {
+		begin(id)
+	}
+	if code := begin(1000); code != 429 {
+		t.Fatalf("registration past the overall cap: %d, want 429", code)
+	}
+	if code := begin(0); code != 200 {
+		t.Fatalf("sign-in blocked by registrations: %d", code)
 	}
 }
