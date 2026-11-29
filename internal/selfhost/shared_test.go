@@ -234,7 +234,8 @@ func TestSharedMissingWorkspaceIsNotRecreated(t *testing.T) {
 	s := sharedServer(t)
 	_, space := s.addUser("alice")
 	ctx := context.Background()
-	if _, err := s.db.Connection().ExecContext(ctx, "DELETE FROM workspaces WHERE owner_user_id=?", space.OwnerID); err != nil {
+	db := s.db.Connection() // raw queries: SQL() turns ? into $n for PostgreSQL
+	if _, err := db.ExecContext(ctx, db.SQL("DELETE FROM workspaces WHERE owner_user_id=?"), space.OwnerID); err != nil {
 		t.Fatal(err)
 	}
 	s.ws.forgetOwner(space.OwnerID) // as after a restart on the restored database
@@ -249,7 +250,7 @@ func TestSharedMissingWorkspaceIsNotRecreated(t *testing.T) {
 		t.Fatal("login succeeded without a workspace")
 	}
 	var n int
-	if err = s.db.Connection().QueryRowContext(ctx, "SELECT count(*) FROM workspaces WHERE owner_user_id=?", space.OwnerID).Scan(&n); err != nil || n != 0 {
+	if err = db.QueryRowContext(ctx, db.SQL("SELECT count(*) FROM workspaces WHERE owner_user_id=?"), space.OwnerID).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("workspaces recreated: %d %v", n, err)
 	}
 }
