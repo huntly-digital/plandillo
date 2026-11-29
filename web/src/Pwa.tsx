@@ -90,7 +90,8 @@ export function ConnectionGate({ children }: { children: ReactNode }) {
   const fetching = useIsFetching()
   const update = useSyncExternalStore(subscribe, () => updateReady)
   const [, rerender] = useReducer((n: number) => n + 1, 0)
-  useEffect(() => qc.getQueryCache().subscribe(rerender), [qc])
+  // The cache notifies while other components render (useQuery adds queries then), so rerender afterwards.
+  useEffect(() => qc.getQueryCache().subscribe(() => queueMicrotask(rerender)), [qc])
   // After a reconnect the notice stays at least 1.5 s, so it does not flicker, and while the refetch runs.
   const [refreshing, setRefreshing] = useState(false)
   const [minShown, setMinShown] = useState(false)
