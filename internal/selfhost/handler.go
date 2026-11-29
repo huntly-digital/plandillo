@@ -153,6 +153,7 @@ func Handler(o Options) http.Handler {
 	r.Get("/api/mcp/install.sh", httpapi.InstallScript) // public: no secrets, curl has no session
 	r.Get("/api/cli/install.sh", httpapi.CLIInstallScript)
 	r.Get("/api/cli/install.ps1", httpapi.CLIInstallScript)
+	r.Handle("/api/runner/*", http.HandlerFunc(h.runner))
 	r.Handle("/api/*", http.HandlerFunc(h.api))
 	r.Handle("/mcp", http.HandlerFunc(h.mcp))
 	r.Handle("/mcp/code", http.HandlerFunc(h.mcp))
@@ -786,6 +787,38 @@ func (h *handler) mcp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	forward(match, w, r.WithContext(ctx))
+}
+
+// runner serves /api/runner/* to plandillo-cli runner without a session: the runner token alone picks the
+// workspace, and the service checks it again inside each call (service.ClaimLaunch, service.ReportLaunch).
+func (h *handler) runner(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || !strings.HasPrefix(raw, "plr_") || h.WS.shared == nil {
+		writeError(w, 401, "unauthorized", "missing or invalid runner token")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	sp, err := h.WS.shared.SpaceByRunnerToken(r.Context(), auth.TokenHash(raw))
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, 401, "unauthorized", "missing or invalid runner token")
+		return
+	} else if err != nil {
+		internalError(w, err)
+		return
+	}
+	if _, err := h.Auth.ByID(sp.OwnerID); err != nil { // the token's owner must still have an account
+		credentialError(w, err)
+		return
+	}
+	ws, err := h.WS.openSpace(r.Context(), sp)
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	ctx, done := h.streams.track(r.Context(), ownerKey(sp.OwnerID))
+	defer done()
+	forward(ws, w, r.WithContext(ctx))
 }
 
 // forward hands r to the workspace's router with a context that also ends when the workspace is removed or

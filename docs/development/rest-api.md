@@ -1,7 +1,7 @@
 # REST API
 
 All requests are performed on behalf of the human actor (stored as `denis`; the UI shows the profile name). Errors come as
-`{"error": {"code", "message"}}` (`validation` 400, `not_found` 404, `status_in_use` 409, `conflict` 409, `forbidden` 403). A task in the
+`{"error": {"code", "message"}}` (`validation` 400, `not_found` 404, `status_in_use` 409, `conflict` 409, `forbidden` 403, `unauthorized` 401). A task in the
 path can be given by code (`TRK-07`) or by id.
 
 ## Accounts and workspaces
@@ -36,6 +36,9 @@ Paged project, task, trash and Today reads accept `limit` and `offset` (up to 10
 | `POST /api/tasks/:id/restore`, `POST /api/tasks/:id/notes`, `POST /api/tasks/carry-over` | Restore, add a note, move tasks from one date to another |
 | `GET /api/tasks/:id/pages` | Wiki pages that mention the task (`[{id, title, project}]`) |
 | `GET/POST /api/tasks/:id/images`, `GET /api/task-images/:id?v=<hash>` | Screenshots and photos of a task. POST `{data}` (base64 PNG, JPEG or WebP, judged by its bytes, up to 5 MiB; 256 MiB per workspace, else `quota_exceeded`). The list (also `images` in the task) gives `{id, type, bytes, hash, author, created_at}`; the image URL serves the bytes, cached privately while `v` matches the hash |
+| `GET/POST/DELETE /api/tasks/:id/launch` | "Run in Codex" (the task's project needs a `repo`). `POST {prompt}` queues a launch for the runner (201); while the task has an open one (`queued`, `claimed`, `running`) it returns that one (200) instead. `GET` gives the newest `{id, task, repo, state, runner, thread_id, error, created_at, updated_at}` or `null`; `DELETE` cancels it while `queued` (else `conflict`). States: `queued` → `claimed` → `running` → `done`, or `failed`, `cancelled`, `expired` (no runner within 15 minutes); a runner silent for 2 minutes fails its launch |
+| `GET/POST/DELETE /api/runner-token` | The runner token: `GET` `{configured, created_at, seen_at}`; `POST` replaces it and returns `{token}` once (only its SHA-256 is stored); `DELETE` revokes it |
+| `POST /api/runner/claim`, `POST /api/runner/launches/:id` | For `plandillo-cli runner` only, with `Authorization: Bearer plr_…` (the runner token, which nothing else accepts; it picks its workspace, no prefix or session). Claim `{runner, repos, active, wait?}` returns the oldest queued launch of one of `repos` with its `prompt` and marks it `claimed`, or 204; it waits up to 25 s unless `wait` is false, and `active` (IDs the runner still works on) keeps those launches alive. Report `{state: running\|done\|failed, thread_id?, error?}`: `running` needs the Codex `thread_id`. A wrong or revoked token gets `unauthorized` 401 |
 | `GET/POST /api/projects/:id/pages` | Wiki pages of a project (without bodies); create (`title`, `body_md?`, `parent_id?`) |
 | `GET/PUT/DELETE /api/pages/:id` | A page with backlinks and links; update (`expected_updated_at` returns `conflict` 409 if the page changed); `DELETE` re-parents children |
 | `GET /api/attention` | Open issues due for attention across projects |

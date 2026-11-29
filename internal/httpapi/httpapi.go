@@ -123,6 +123,15 @@ func Router(d Deps) http.Handler {
 		r.Get("/tasks/{id}/images", a.h(a.taskImages))
 		r.Post("/tasks/{id}/images", a.h(a.addTaskImage))
 		r.Get("/task-images/{id}", a.h(a.taskImage))
+		r.Get("/tasks/{id}/launch", a.h(a.taskLaunch))
+		r.Post("/tasks/{id}/launch", a.h(a.queueLaunch))
+		r.Delete("/tasks/{id}/launch", a.h(a.cancelLaunch))
+		r.Get("/runner-token", a.h(func(r *http.Request) (any, error) { return a.svc.RunnerStatus(r.Context()) }))
+		r.Post("/runner-token", a.h(a.createRunnerToken))
+		r.Delete("/runner-token", a.h(func(r *http.Request) (any, error) { return none{}, a.svc.RevokeRunnerToken(r.Context()) }))
+		// The runner token is checked by the service and works only here; selfhost routes /api/runner/* by it.
+		r.Post("/runner/claim", a.h(a.runnerClaim))
+		r.Post("/runner/launches/{id}", a.h(a.runnerReport))
 		r.Get("/tasks/{id}/pages", a.h(a.taskPages))
 		r.Get("/projects/{id}/pages", a.h(a.listPages))
 		r.Post("/projects/{id}/pages", a.h(a.createPage))
@@ -350,6 +359,8 @@ func statusFor(code string) int {
 		return 409
 	case "forbidden":
 		return 403
+	case "unauthorized":
+		return 401
 	}
 	return 400
 }

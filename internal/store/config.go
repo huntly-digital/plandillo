@@ -416,6 +416,12 @@ func (t *Tx) SetSetting(key, value string) error {
 	return err
 }
 
+// DeleteSetting removes a key kept in the settings table.
+func (t *Tx) DeleteSetting(key string) error {
+	_, err := t.tx.Exec(`DELETE FROM settings WHERE workspace_id=:workspace AND key=?`, key)
+	return err
+}
+
 // ---- MCP call log ----
 
 const maxCallRows = 10000

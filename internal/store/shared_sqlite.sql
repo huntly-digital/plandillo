@@ -233,3 +233,23 @@ CREATE TABLE task_images (
   FOREIGN KEY(workspace_id,task_id) REFERENCES tasks(workspace_id,id) ON DELETE CASCADE
 );
 CREATE INDEX idx_task_images_task ON task_images(workspace_id,task_id);
+-- "Run in Codex" requests that a runner on the owner's computer claims (PLD-161). One open request per task.
+CREATE TABLE launch_requests (
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL,
+  repo TEXT NOT NULL,
+  prompt TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('queued','claimed','running','done','failed','cancelled','expired')),
+  runner TEXT NOT NULL DEFAULT '',
+  thread_id TEXT NOT NULL DEFAULT '',
+  error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(workspace_id,id),
+  FOREIGN KEY(workspace_id,task_id) REFERENCES tasks(workspace_id,id) ON DELETE CASCADE
+);
+CREATE INDEX idx_launch_requests_task ON launch_requests(workspace_id,task_id,id);
+CREATE UNIQUE INDEX idx_launch_requests_open ON launch_requests(workspace_id,task_id) WHERE state IN ('queued','claimed','running');
+-- The runner token routes a runner to its workspace; only its digest is stored.
+CREATE UNIQUE INDEX idx_settings_runner_token ON settings(value) WHERE key='runner_token_digest';

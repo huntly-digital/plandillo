@@ -57,6 +57,8 @@ type Service struct {
 	envToken     string           // PLANDILLO_MCP_TOKEN: wins over the stored token
 	push         PushStore        // nil: push notifications are off
 	agentDone    func(store.Task) // after commit, for each task an agent finished
+	launchMu     sync.Mutex
+	launchWake   chan struct{} // closed when a launch is queued (launches.go)
 }
 
 func New(st *store.Store, bus *events.Bus, loc *time.Location) *Service {

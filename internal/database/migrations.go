@@ -24,6 +24,7 @@ var migrations = []migration{
 	{3, "task and page ids are never reused", autoincrementIDs},
 	{4, "task images", addTaskImages},
 	{5, "project repository link", addProjectRepo},
+	{6, "codex launches", addLaunchRequests},
 }
 
 type migration struct {
@@ -281,5 +282,45 @@ func addProjectRepo(tx *Tx) error {
 		return err
 	}
 	_, err := tx.Exec("ALTER TABLE projects ADD COLUMN repo TEXT NOT NULL DEFAULT ''")
+	return err
+}
+
+// launchDDL is the launch_requests table and the runner token index of the baselines (shared_sqlite.sql,
+// shared_postgres.sql) in SQLite types.
+const launchDDL = `CREATE TABLE launch_requests (
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL,
+  repo TEXT NOT NULL,
+  prompt TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('queued','claimed','running','done','failed','cancelled','expired')),
+  runner TEXT NOT NULL DEFAULT '',
+  thread_id TEXT NOT NULL DEFAULT '',
+  error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(workspace_id,id),
+  FOREIGN KEY(workspace_id,task_id) REFERENCES tasks(workspace_id,id) ON DELETE CASCADE
+);
+CREATE INDEX idx_launch_requests_task ON launch_requests(workspace_id,task_id,id);
+CREATE UNIQUE INDEX idx_launch_requests_open ON launch_requests(workspace_id,task_id) WHERE state IN ('queued','claimed','running');
+CREATE UNIQUE INDEX idx_settings_runner_token ON settings(value) WHERE key='runner_token_digest';
+`
+
+// addLaunchRequests queues "Run in Codex" for the owner's runner. Without a tasks table yet the baseline creates it.
+func addLaunchRequests(tx *Tx) error {
+	q := "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='tasks')"
+	if tx.Postgres() {
+		q = "SELECT to_regclass('tasks') IS NOT NULL"
+	}
+	var tasks bool
+	if err := tx.QueryRow(q).Scan(&tasks); err != nil || !tasks {
+		return err
+	}
+	ddl := tx.db.catalogDDL(launchDDL)
+	if tx.Postgres() { // the usage counter of shared_postgres.sql covers every domain table
+		ddl += "CREATE TRIGGER account_bytes AFTER INSERT OR UPDATE OR DELETE ON launch_requests FOR EACH ROW EXECUTE FUNCTION account_workspace_bytes();"
+	}
+	_, err := tx.Exec(ddl)
 	return err
 }
