@@ -22,6 +22,7 @@ var migrations = []migration{
 	{1, "workspace slugs", addSpaceSlugs},
 	{2, "web push", func(tx *Tx) error { _, err := tx.Exec(tx.db.catalogDDL(pushDDL)); return err }},
 	{3, "task and page ids are never reused", autoincrementIDs},
+	{4, "task images", addTaskImages},
 }
 
 type migration struct {
@@ -230,4 +231,39 @@ func autoincrementIDs(tx *Tx) error {
 	}
 	var n int // reloads the schema: a definition SQLite cannot parse fails the step and the transaction
 	return tx.QueryRow("SELECT (SELECT count(*) FROM tasks)+(SELECT count(*) FROM pages)").Scan(&n)
+}
+
+// taskImagesDDL is the task_images table of the baselines (shared_sqlite.sql, shared_postgres.sql) in SQLite types.
+const taskImagesDDL = `CREATE TABLE task_images (
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL,
+  content_type TEXT NOT NULL CHECK (content_type IN ('image/png','image/jpeg','image/webp')),
+  size INTEGER NOT NULL,
+  hash TEXT NOT NULL,
+  author TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  data BLOB NOT NULL,
+  UNIQUE(workspace_id,id),
+  FOREIGN KEY(workspace_id,task_id) REFERENCES tasks(workspace_id,id) ON DELETE CASCADE
+);
+CREATE INDEX idx_task_images_task ON task_images(workspace_id,task_id);
+`
+
+// addTaskImages stores screenshots and photos of tasks. Without a tasks table yet the baseline creates it.
+func addTaskImages(tx *Tx) error {
+	q := "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='tasks')"
+	if tx.Postgres() {
+		q = "SELECT to_regclass('tasks') IS NOT NULL"
+	}
+	var tasks bool
+	if err := tx.QueryRow(q).Scan(&tasks); err != nil || !tasks {
+		return err
+	}
+	ddl := tx.db.catalogDDL(taskImagesDDL)
+	if tx.Postgres() { // the usage counter of shared_postgres.sql covers every domain table
+		ddl += "CREATE TRIGGER account_bytes AFTER INSERT OR UPDATE OR DELETE ON task_images FOR EACH ROW EXECUTE FUNCTION account_workspace_bytes();"
+	}
+	_, err := tx.Exec(ddl)
+	return err
 }

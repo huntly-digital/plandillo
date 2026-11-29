@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"plandillo/internal/codeeval"
@@ -31,7 +32,8 @@ const (
 
 const codePreamble = "Run JavaScript inside Plandillo. `code` is an async arrow function such as " +
 	"`async () => { const t = await codemode.get_today({}); return t.overdue.length }`, or just the statements of its body. " +
-	"Call Plandillo tools as `await codemode.<tool>(args)`: each returns the same JSON as the MCP tool of that name and " +
+	"Call Plandillo tools as `await codemode.<tool>(args)`: each returns the same JSON as the MCP tool of that name " +
+	"(read_image returns its metadata and attaches the image to this call's result) and " +
 	"a failed call throws Error(\"code: message\"). Return only what you need: the return value and console.log output " +
 	"come back as {result, logs}. Use it to chain calls, loop over tasks and filter without sending intermediate data " +
 	"through the chat. Limits: 30 s, 100 tool calls, 50 KB result; no fetch, timers, require or files.\n\n"
@@ -52,6 +54,8 @@ func codeServer(svc *service.Service, tools *mcp.Server, execute evaluator) *mcp
 			defer sess.Close()
 			callsCtx, cancelCalls := context.WithTimeout(ctx, codeTimeout)
 			defer cancelCalls()
+			var mu sync.Mutex
+			var images []mcp.Content // read_image results reach the assistant next to the returned value
 			out, err := execute(ctx, in.Code, func(name string, args json.RawMessage) (string, error) {
 				res, err := sess.CallTool(callsCtx, &mcp.CallToolParams{Name: name, Arguments: args})
 				if err != nil {
@@ -59,8 +63,13 @@ func codeServer(svc *service.Service, tools *mcp.Server, execute evaluator) *mcp
 				}
 				var text strings.Builder
 				for _, c := range res.Content {
-					if tc, ok := c.(*mcp.TextContent); ok {
-						text.WriteString(tc.Text)
+					switch c := c.(type) {
+					case *mcp.TextContent:
+						text.WriteString(c.Text)
+					case *mcp.ImageContent:
+						mu.Lock()
+						images = append(images, c)
+						mu.Unlock()
 					}
 				}
 				if res.IsError {
@@ -71,7 +80,9 @@ func codeServer(svc *service.Service, tools *mcp.Server, execute evaluator) *mcp
 			if err != nil {
 				return nil, nil, err
 			}
-			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: out}}}, nil, nil
+			mu.Lock()
+			defer mu.Unlock()
+			return &mcp.CallToolResult{Content: append([]mcp.Content{&mcp.TextContent{Text: out}}, images...)}, nil, nil
 		})
 	s.AddReceivingMiddleware(policy(svc), declare(tools))
 	return s

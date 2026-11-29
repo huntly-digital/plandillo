@@ -35,6 +35,7 @@ Paged project, task, trash and Today reads accept `limit` and `offset` (up to 10
 | `POST /api/tasks/:id/move` | `{status, before_id?, after_id?, project_id?}` (drag and drop) |
 | `POST /api/tasks/:id/restore`, `POST /api/tasks/:id/notes`, `POST /api/tasks/carry-over` | Restore, add a note, move tasks from one date to another |
 | `GET /api/tasks/:id/pages` | Wiki pages that mention the task (`[{id, title, project}]`) |
+| `GET/POST /api/tasks/:id/images`, `GET /api/task-images/:id?v=<hash>` | Screenshots and photos of a task. POST `{data}` (base64 PNG, JPEG or WebP, judged by its bytes, up to 5 MiB; 256 MiB per workspace, else `quota_exceeded`). The list (also `images` in the task) gives `{id, type, bytes, hash, author, created_at}`; the image URL serves the bytes, cached privately while `v` matches the hash |
 | `GET/POST /api/projects/:id/pages` | Wiki pages of a project (without bodies); create (`title`, `body_md?`, `parent_id?`) |
 | `GET/PUT/DELETE /api/pages/:id` | A page with backlinks and links; update (`expected_updated_at` returns `conflict` 409 if the page changed); `DELETE` re-parents children |
 | `GET /api/attention` | Open issues due for attention across projects |

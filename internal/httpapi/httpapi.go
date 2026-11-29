@@ -120,6 +120,9 @@ func Router(d Deps) http.Handler {
 		r.Delete("/tasks/{id}", a.h(a.deleteTask))
 		r.Post("/tasks/{id}/restore", a.h(a.restoreTask))
 		r.Post("/tasks/{id}/notes", a.h(a.addNote))
+		r.Get("/tasks/{id}/images", a.h(a.taskImages))
+		r.Post("/tasks/{id}/images", a.h(a.addTaskImage))
+		r.Get("/task-images/{id}", a.h(a.taskImage))
 		r.Get("/tasks/{id}/pages", a.h(a.taskPages))
 		r.Get("/projects/{id}/pages", a.h(a.listPages))
 		r.Post("/projects/{id}/pages", a.h(a.createPage))
@@ -325,6 +328,8 @@ func (a *api) h(fn func(*http.Request) (any, error)) http.HandlerFunc {
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Content-Type", "image/png")
 			w.Write(c)
+		case imageBytes:
+			writeImage(w, r, c)
 		case none:
 			w.WriteHeader(204)
 		default:

@@ -27,7 +27,7 @@ Open a project in the web UI and connect a client using **Integrations**. Try th
 
 At `/mcp/code`, the agent authorizes that endpoint separately and
 sees one tool, `code`, after [Cloudflare's Code Mode](https://developers.cloudflare.com/agents/tools/codemode/): it
-writes JavaScript that calls the 19 tools as `await codemode.get_today({})`, loops and filters inside Plandillo, and gets
+writes JavaScript that calls the 20 tools as `await codemode.get_today({})`, loops and filters inside Plandillo, and gets
 back only the result. That saves round trips and context on big jobs (triage, bulk moves, reports). The code runs in
 an embedded sandbox with no network or files, for at most 30 seconds and 100 tool calls; access mode, tool switches
 and the call log apply to every call it makes. Pick MCP or Code Mode on the **Integrations** tab: the address, the
@@ -90,7 +90,7 @@ Plugin 1.1.0 changed the default address from `https://app.plandillo.dev/mcp` to
 | Skill | When the agent uses it |
 |---|---|
 | [plandillo](../skills/plandillo/SKILL.md) | Read the board or track a piece of work from its checklist to verified completion, record findings as it goes and offer the next task by priority. The server also sends this workflow as MCP instructions. |
-| [plandillo-reference](../skills/plandillo-reference/SKILL.md) | Choose among the 19 MCP tools or `plandillo-cli` commands, construct arguments, resolve a conflict or recover from an uncertain write. |
+| [plandillo-reference](../skills/plandillo-reference/SKILL.md) | Choose among the 20 MCP tools or `plandillo-cli` commands, construct arguments, resolve a conflict or recover from an uncertain write. |
 | [plandillo-setup](../skills/plandillo-setup/SKILL.md) | Connect a client or `plandillo-cli`, install the skills, enable optional session reminders or diagnose missing tools. |
 | [plandillo-infographics](../skills/plandillo-infographics/SKILL.md) | Lay out a wiki page, a readiness report or an HTML chart so the reader sees the state, the next step and the details they need. |
 
@@ -100,13 +100,16 @@ Plugin 1.1.0 changed the default address from `https://app.plandillo.dev/mcp` to
 
 ## Tools
 
-There are 19 tools. Tasks are referred to by ID (`TRK-07`) in responses, `project` accepts a key, a slug or an id, and a
+There are 20 tools. Tasks are referred to by ID (`TRK-07`) in responses, `project` accepts a key, a slug or an id, and a
 status is given by its key.
 
 | Read | Write |
 |---|---|
-| `list_projects`, `get_board`, `get_today`, `get_task`, `search`, `list_pages`, `read_page`, `read_html` | `create_project`, `create_tasks` (up to 100 at a time, epics with subtasks via `ref`/`parent_ref`, idempotent by `external_id`), `update_task`, `move_tasks` (up to 100 IDs, unchanged tasks are skipped; closing an open issue needs `reason`), `add_note`, `report_issue`, `publish_html`, `write_page`, `append_to_page`, `carry_over`, `delete_tasks` (up to 100 IDs) |
+| `list_projects`, `get_board`, `get_today`, `get_task`, `search`, `list_pages`, `read_page`, `read_html`, `read_image` (a screenshot or photo attached to a task, by an image ID from `get_task`) | `create_project`, `create_tasks` (up to 100 at a time, epics with subtasks via `ref`/`parent_ref`, idempotent by `external_id`), `update_task`, `move_tasks` (up to 100 IDs, unchanged tasks are skipped; closing an open issue needs `reason`), `add_note`, `report_issue`, `publish_html`, `write_page`, `append_to_page`, `carry_over`, `delete_tasks` (up to 100 IDs) |
 
+- `read_image` returns the image as MCP image content after a one-line JSON header (`id`, `type`, `bytes`). It is a read
+  tool, so a read-only agent can look at the screenshot of a bug. In Code Mode `codemode.read_image()` returns the header
+  and the image is attached to the result of the `code` call; `plandillo-cli read_image` prints only the header.
 - `delete_tasks` is **off** by default. It only moves tasks to the trash; the owner empties the trash in the UI.
 - A task in the trash, or in a project in the trash, is `not_found` for every tool until the owner restores it. A
   `create_tasks` item whose `external_id` belongs to such a task returns `conflict` instead of updating it.

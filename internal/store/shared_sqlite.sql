@@ -217,3 +217,18 @@ CREATE TABLE html_revisions (
   PRIMARY KEY (document_id, version),
   FOREIGN KEY(workspace_id,document_id) REFERENCES html_documents(workspace_id,id) ON DELETE CASCADE
 );
+-- Screenshots and photos attached to a task (PLD-131). Bytes are validated in Go; content_type is the sniffed type.
+CREATE TABLE task_images (
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL,
+  content_type TEXT NOT NULL CHECK (content_type IN ('image/png','image/jpeg','image/webp')),
+  size INTEGER NOT NULL,
+  hash TEXT NOT NULL,
+  author TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  data BLOB NOT NULL,
+  UNIQUE(workspace_id,id),
+  FOREIGN KEY(workspace_id,task_id) REFERENCES tasks(workspace_id,id) ON DELETE CASCADE
+);
+CREATE INDEX idx_task_images_task ON task_images(workspace_id,task_id);

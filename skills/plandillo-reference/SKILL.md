@@ -15,10 +15,11 @@ Every tool below works the same over MCP and through `plandillo-cli` (see **Use 
 | `get_today` | `{}` for today or `date` as YYYY-MM-DD | Server-local `date`, planned tasks grouped in `projects`, and earlier open tasks in `overdue`. |
 | `get_board` | Optional `project`, `status`, `area`, `planned_for`, `include_done` | Tasks grouped by status key. Done-category tasks are hidden by default. An explicit status selects that column. Fetch details to see checklists. |
 | `search` | `q`, optional `limit` (default 20) | Prefix search of task titles and descriptions across projects, or lookup by ID; digits alone (`7`) list tasks with that number, then numbers starting with it, in every project. Match by project and status before reusing a result. For wiki titles use `list_pages`. |
-| `get_task` | `id`, e.g. `TRK-07` | Latest description, custom fields, subtasks, notes, document headers and up to 20 recent history entries. |
+| `get_task` | `id`, e.g. `TRK-07` | Latest description, custom fields, subtasks, notes, document headers, attached images (`id`, `type`, `bytes`) and up to 20 recent history entries. |
 | `list_pages` | `project` | Wiki headers including title and numeric ID. |
 | `read_page` | `project`, `title`, optional `document_offset` | Matches title case-insensitively. Returns the page ID, `body_md` or `body_html`, `updated_at`, backlinks, linked tasks and document headers. |
 | `read_html` | Numeric document `id`, optional `version` | Source and metadata of a versioned attachment. Get its ID from the owner's `documents` list. |
+| `read_image` | Numeric image `id` from the task's `images` | The screenshot or photo itself as image content, after a JSON header. Read-only tokens may use it. In Code Mode the image is attached to the `code` result; `plandillo-cli` prints only the header. |
 
 **Pagination.** `list_projects`, `get_board`, `get_today`, `get_task` and `list_pages` take `limit` (1–100, default 100) and `offset` (default 0). Advance by the requested limit while a list fills its page. Count board tasks across columns. For Today, check the total across planned groups and the separate overdue list. For task details, check notes, subtasks and attachments separately. On `read_page`, advance `document_offset` by 100 for further attachments or backlinks.
 

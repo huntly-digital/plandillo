@@ -14,7 +14,7 @@ var MCPTools = []ToolInfo{
 	{"get_board", "read", "Tasks grouped by status key. Filters are optional; done-category tasks are excluded unless include_done. " +
 		"Descriptions are not included: use get_task."},
 	{"get_today", "read", "Plan for a day (default: today): tasks planned for the date grouped by project, plus overdue open tasks planned earlier."},
-	{"get_task", "read", "Full task by ID such as TRK-07: description, subtasks, notes, custom fields and the last 20 history entries."},
+	{"get_task", "read", "Full task by ID such as TRK-07: description, subtasks, notes, custom fields, attached image IDs and the last 20 history entries."},
 	{"search", "read", "Full-text search in task titles and descriptions (prefix match). Also finds a task by its ID, and digits alone (7) find tasks by number in every project."},
 	{"create_project", "write", "Create a project. key (2-5 chars like TRK), icon, color and description are optional."},
 	{"create_tasks", "write", "Create up to 100 tasks in one transaction. To create an epic with subtasks, give the epic a ref and the " +
@@ -26,6 +26,7 @@ var MCPTools = []ToolInfo{
 		"target column. planned_for \"\" clears the date. An open issue needs reason to move to a done status; it is saved as a note."},
 	{"publish_html", "write", "Publish a versioned interactive HTML document on a task or wiki page."},
 	{"read_html", "read", "Read a saved HTML document, including source, by ID and optional version."},
+	{"read_image", "read", "Read a screenshot or photo attached to a task by its image ID from get_task; returns the image itself."},
 	{"report_issue", "write", "Immediately record a finding, link its source task, or add evidence to an existing open issue. Returns the issue ID."},
 	{"add_note", "write", "Add a markdown note to a task."},
 	{"list_pages", "read", "List the wiki pages of a project (id, title, parent page title, updated_at) without bodies."},

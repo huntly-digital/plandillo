@@ -592,6 +592,7 @@ func (s *Service) ListTasks(ctx context.Context, f store.TaskFilter) (out []stor
 
 type TaskDetail struct {
 	Documents []store.HTMLDocument `json:"documents,omitempty"`
+	Images    []store.TaskImage    `json:"images,omitempty"`
 	store.Task
 	Subtasks []store.Task     `json:"subtasks"`
 	Notes    []store.Note     `json:"notes"`
@@ -633,6 +634,9 @@ func (s *Service) taskPage(ctx context.Context, resolve func(*store.Tx, string) 
 		}
 		if d.DeletedAt == nil {
 			if d.Documents, err = tx.Documents(d.ID, 0, paging.Limit, paging.Offset); err != nil {
+				return err
+			}
+			if d.Images, err = tx.TaskImages(d.ID, paging.Limit, paging.Offset); err != nil {
 				return err
 			}
 		}

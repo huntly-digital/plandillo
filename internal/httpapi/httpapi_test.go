@@ -260,7 +260,7 @@ func TestMCPToolsPolicyAndCallLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	names = toolNames(t, cs)
-	if len(names) != 8 || names["create_tasks"] || names["write_page"] || !names["get_board"] || !names["read_page"] {
+	if len(names) != 9 || names["create_tasks"] || names["write_page"] || !names["get_board"] || !names["read_page"] || !names["read_image"] {
 		t.Fatalf("read-only tools = %v", names)
 	}
 	if out, isErr := call("create_tasks", map[string]any{"tasks": []map[string]any{{"project": "TRK", "title": "nope"}}}); !isErr || !strings.HasPrefix(out, "forbidden:") {

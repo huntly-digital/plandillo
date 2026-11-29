@@ -83,6 +83,7 @@ func WithEvaluator(svc *service.Service, loc *time.Location, execute evaluator) 
 		return svc.PublishHTML(ctx, actor(ctx), in)
 	})
 	add(s, "read_html", func(ctx context.Context, in readHTMLInput) (any, error) { return svc.ReadHTML(ctx, in.ID, in.Version) })
+	addReadImage(s, svc)
 	add(s, "report_issue", func(ctx context.Context, in service.ReportIssueInput) (any, error) {
 		return svc.ReportIssue(ctx, actor(ctx), in)
 	})
@@ -442,6 +443,23 @@ type readHTMLInput struct {
 	Version int   `json:"version,omitempty" jsonschema:"revision to read, latest when omitted"`
 }
 
+type readImageInput struct {
+	ID int64 `json:"id" jsonschema:"image ID from the images of get_task"`
+}
+
+// addReadImage registers read_image: the image as MCP image content, after a short JSON line for Code Mode and the CLI.
+func addReadImage(s *mcp.Server, svc *service.Service) {
+	mcp.AddTool(s, &mcp.Tool{Name: "read_image", Description: description("read_image")},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in readImageInput) (*mcp.CallToolResult, any, error) {
+			m, err := svc.TaskImage(ctx, in.ID)
+			if err != nil {
+				return nil, nil, fmt.Errorf("%s: %s", service.ErrorCode(err), err)
+			}
+			meta := fmt.Sprintf(`{"id":%d,"type":%q,"bytes":%d}`, m.ID, m.ContentType, m.Size)
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: meta}, &mcp.ImageContent{Data: m.Data, MIMEType: m.ContentType}}}, nil, nil
+		})
+}
+
 type taskIn struct {
 	Limit  int    `json:"limit,omitempty" jsonschema:"maximum rows per list, default and maximum 100"`
 	Offset int    `json:"offset,omitempty" jsonschema:"skip this many rows per list to read the next page"`
@@ -477,9 +495,15 @@ func (t *tools) getTask(ctx context.Context, in taskIn) (any, error) {
 		Action  string `json:"action"`
 		Changes string `json:"changes,omitempty"`
 	}
+	type image struct {
+		ID    int64  `json:"id"`
+		Type  string `json:"type"`
+		Bytes int64  `json:"bytes"`
+	}
 	out := struct {
 		ctask
 		Documents   []store.HTMLDocument `json:"documents,omitempty"`
+		Images      []image              `json:"images,omitempty"`
 		Description string               `json:"description_md,omitempty"`
 		Custom      map[string]any       `json:"custom,omitempty"`
 		CreatedBy   string               `json:"created_by"`
@@ -501,6 +525,9 @@ func (t *tools) getTask(ctx context.Context, in taskIn) (any, error) {
 	}
 	if d.DoneAt != nil {
 		out.Done = t.short(*d.DoneAt)
+	}
+	for _, m := range d.Images {
+		out.Images = append(out.Images, image{m.ID, m.ContentType, m.Size})
 	}
 	for _, s := range d.Subtasks {
 		out.Subtasks = append(out.Subtasks, sub{s.Code, s.Title, s.Status})
