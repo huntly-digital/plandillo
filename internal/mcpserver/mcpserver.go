@@ -4,6 +4,7 @@
 package mcpserver
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -518,7 +519,22 @@ func (t *tools) getTask(ctx context.Context, in taskIn) (any, error) {
 		Subtasks    []sub                `json:"subtasks,omitempty"`
 		Notes       []note               `json:"notes,omitempty"`
 		History     []act                `json:"history,omitempty"`
-	}{ctask: compact(d.Task), Documents: d.Documents, Description: d.DescriptionMD, CreatedBy: d.CreatedBy, Created: t.short(d.CreatedAt)}
+	}{ctask: compact(d.Task), Documents: d.Documents, Description: d.DescriptionMD, Created: t.short(d.CreatedAt)}
+	// The stored owner ID "denis" is internal; like the UI, the agent sees the board owner's profile name.
+	profile, err := t.svc.GetProfile(ctx)
+	if err != nil {
+		return nil, err
+	}
+	who := func(actor string) string {
+		if actor == service.ActorDenis {
+			return cmp.Or(profile.Name, "owner")
+		}
+		return actor
+	}
+	out.CreatedBy = who(d.CreatedBy)
+	for i := range out.Documents {
+		out.Documents[i].Author = who(out.Documents[i].Author)
+	}
 	out.HasDescription = false
 	out.Project = project.Slug
 	for _, f := range fields {
@@ -539,10 +555,10 @@ func (t *tools) getTask(ctx context.Context, in taskIn) (any, error) {
 		out.Subtasks = append(out.Subtasks, sub{s.Code, s.Title, s.Status})
 	}
 	for _, n := range d.Notes {
-		out.Notes = append(out.Notes, note{n.Author, t.short(n.CreatedAt), n.BodyMD})
+		out.Notes = append(out.Notes, note{who(n.Author), t.short(n.CreatedAt), n.BodyMD})
 	}
 	for _, a := range d.Activity {
-		out.History = append(out.History, act{t.short(a.At), a.Actor, a.Action, changes(a.DiffJSON)})
+		out.History = append(out.History, act{t.short(a.At), who(a.Actor), a.Action, changes(a.DiffJSON)})
 	}
 	return out, nil
 }

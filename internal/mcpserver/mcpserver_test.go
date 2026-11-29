@@ -106,6 +106,38 @@ func TestTrashedTasksOverMCP(t *testing.T) {
 	}
 }
 
+// get_task names the board owner by their profile name, never by the internal actor ID "denis".
+func TestGetTaskShowsOwnerProfileName(t *testing.T) {
+	st, err := openTestStore(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	ctx := context.Background()
+	svc := service.New(st, events.NewBus(), time.UTC)
+	if _, err := svc.SetProfile(ctx, "Ivan"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.CreateProject(ctx, service.ActorDenis, service.ProjectInput{Name: "p", Slug: "p", Key: "TP"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.CreateTasks(ctx, service.ActorDenis, []service.NewTask{{Project: "p", Title: "a"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AddNote(ctx, service.ActorDenis, "TP-01", "hi"); err != nil {
+		t.Fatal(err)
+	}
+	out := caller(t, Handler(svc, time.UTC))("get_task", `{"id":"TP-01"}`)
+	for _, want := range []string{`"created_by":"Ivan"`, `"author":"Ivan"`, `"actor":"Ivan"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("get_task lacks %s: %s", want, out)
+		}
+	}
+	if strings.Contains(out, `"denis"`) {
+		t.Errorf("get_task exposes the internal owner ID: %s", out)
+	}
+}
+
 // Handler panics at startup when a service.MCPTools entry has no registration (or the reverse); this builds
 // it and drives the wiki tools through JSON-RPC in-process (httptest recorder, no port).
 func TestWikiToolsOverMCP(t *testing.T) {
