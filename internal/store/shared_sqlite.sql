@@ -62,7 +62,7 @@ CREATE TABLE custom_fields (
 
 CREATE TABLE tasks (
   workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
-  id             INTEGER PRIMARY KEY,
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
   project_id     INTEGER NOT NULL,
   number         INTEGER NOT NULL,
   parent_id      INTEGER,
@@ -163,7 +163,7 @@ END;
 -- Project wiki. title_key is the lower-cased, trimmed title computed in Go (SQLite lower() folds only ASCII).
 CREATE TABLE pages (
   workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
-  id         INTEGER PRIMARY KEY,
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
   project_id INTEGER NOT NULL,
   parent_id  INTEGER,
   title      TEXT NOT NULL,

@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 )
 
@@ -19,6 +21,7 @@ import (
 var migrations = []migration{
 	{1, "workspace slugs", addSpaceSlugs},
 	{2, "web push", func(tx *Tx) error { _, err := tx.Exec(tx.db.catalogDDL(pushDDL)); return err }},
+	{3, "task and page ids are never reused", autoincrementIDs},
 }
 
 type migration struct {
@@ -173,4 +176,58 @@ func addSpaceSlugs(tx *Tx) error {
 	}
 	_, err = tx.Exec("CREATE UNIQUE INDEX workspaces_slug ON workspaces(owner_user_id,slug)")
 	return err
+}
+
+var rowidColumn = regexp.MustCompile(`(?i)\bid\s+INTEGER\s+PRIMARY\s+KEY\b`)
+
+// autoincrementIDs stops SQLite from handing out a task or page ID again after a purge, so an old /t/<id> link, a stale
+// tab or a repeated DELETE cannot reach a newer, unrelated row. PostgreSQL identity columns never reuse a value.
+// AUTOINCREMENT does not change how a rowid table is stored, so the step only edits the two definitions in
+// sqlite_master and bumps schema_version (sqlite.org/lang_altertable.html#otheralter). A rebuild cannot run here:
+// with foreign_keys on, which a transaction cannot switch off, renaming the old table rewrites the children's
+// references and dropping it cascades into notes, activity and HTML documents.
+func autoincrementIDs(tx *Tx) error {
+	if tx.Postgres() {
+		return nil
+	}
+	var version int
+	if err := tx.QueryRow("PRAGMA schema_version").Scan(&version); err != nil {
+		return err
+	}
+	changed := false
+	for _, table := range []string{"tasks", "pages"} {
+		var ddl string
+		err := tx.QueryRow("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&ddl)
+		if errors.Is(err, sql.ErrNoRows) || err == nil && strings.Contains(strings.ToUpper(ddl), "AUTOINCREMENT") {
+			continue // no table yet: the baseline creates it with AUTOINCREMENT
+		} else if err != nil {
+			return err
+		}
+		if n := len(rowidColumn.FindAllStringIndex(ddl, -1)); n != 1 {
+			return fmt.Errorf("%s: found %d id columns, want 1", table, n)
+		}
+		if !changed {
+			// AUTOINCREMENT needs sqlite_sequence, which SQLite creates only together with such a table.
+			if _, err = tx.Exec("CREATE TABLE plandillo_sequence_init(id INTEGER PRIMARY KEY AUTOINCREMENT); DROP TABLE plandillo_sequence_init; PRAGMA writable_schema=ON"); err != nil {
+				return err
+			}
+			defer tx.Exec("PRAGMA writable_schema=OFF")
+			changed = true
+		}
+		if _, err = tx.Exec("UPDATE sqlite_master SET sql=? WHERE type='table' AND name=?", rowidColumn.ReplaceAllString(ddl, "$0 AUTOINCREMENT"), table); err != nil {
+			return err
+		}
+		// AUTOINCREMENT counts from the highest id it has recorded: start it at the highest id there is now.
+		if _, err = tx.Exec("DELETE FROM sqlite_sequence WHERE name=?1; INSERT INTO sqlite_sequence(name,seq) SELECT ?1, coalesce(max(id),0) FROM "+table, table); err != nil {
+			return err
+		}
+	}
+	if !changed {
+		return nil
+	}
+	if _, err := tx.Exec(fmt.Sprintf("PRAGMA schema_version=%d; PRAGMA writable_schema=OFF", version+1)); err != nil {
+		return err
+	}
+	var n int // reloads the schema: a definition SQLite cannot parse fails the step and the transaction
+	return tx.QueryRow("SELECT (SELECT count(*) FROM tasks)+(SELECT count(*) FROM pages)").Scan(&n)
 }

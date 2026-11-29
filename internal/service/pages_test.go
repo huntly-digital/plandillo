@@ -195,6 +195,38 @@ func TestPurgeProjectWithPages(t *testing.T) {
 	}
 }
 
+// PLD-72: an old /t/<id> link or page_id must not reach a newer, unrelated task or page after a final purge.
+func TestPurgedIDsAreNeverReused(t *testing.T) {
+	s := newSvc(t)
+	mustProject(t, s, "a")
+	ts := mustTasks(t, s, ActorDenis, NewTask{Project: "a", Title: "keep"}, NewTask{Project: "a", Title: "purge 1"}, NewTask{Project: "a", Title: "purge 2"})
+	if _, err := s.DeleteTasks(ctx, ActorDenis, []string{id(ts[1].ID), id(ts[2].ID)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.PurgeTrash(ctx, reviewedTrash(t, s)); err != nil {
+		t.Fatal(err)
+	}
+	if fresh := mustTasks(t, s, ActorDenis, NewTask{Project: "a", Title: "new"}); fresh[0].ID <= ts[2].ID {
+		t.Fatalf("new task got id %d after tasks up to %d were purged", fresh[0].ID, ts[2].ID)
+	}
+	var pages []int64
+	for _, title := range []string{"keep", "delete 1", "delete 2"} {
+		pg, err := s.CreatePage(ctx, ActorDenis, "a", PageInput{Title: title})
+		if err != nil {
+			t.Fatal(err)
+		}
+		pages = append(pages, pg.ID)
+	}
+	for _, x := range pages[1:] {
+		if err := s.DeletePage(ctx, ActorDenis, x); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if pg, err := s.CreatePage(ctx, ActorDenis, "a", PageInput{Title: "new"}); err != nil || pg.ID <= pages[2] {
+		t.Fatalf("new page got id %d after pages up to %d were deleted: %v", pg.ID, pages[2], err)
+	}
+}
+
 func TestParseLinks(t *testing.T) {
 	for _, c := range []struct {
 		body          string
