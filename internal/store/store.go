@@ -63,7 +63,7 @@ func OpenWorkspace(path, dsn string, userID int64, verify func(*Tx, bool) error)
 func openStore(db *database.DB, path string, verify func(*Tx, bool) error) (*Store, error) {
 	s := &Store{db: db, path: path}
 	if err := s.migrate(verify); err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	return s, nil
@@ -141,7 +141,7 @@ func (s *Store) initialize(verify func(*Tx, bool) error, standalone bool) error 
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if err = s.db.CreateSchema(tx); err != nil {
 		return err
 	}
@@ -230,7 +230,7 @@ func (s *Store) withTx(ctx context.Context, begin func(context.Context, int64) (
 	if s.ownerID != 0 {
 		var active bool
 		if err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM workspaces w JOIN users u ON u.id=w.owner_user_id WHERE w.id=:workspace AND w.owner_user_id=? AND w.archived_at IS NULL AND u.is_active=1)", s.ownerID).Scan(&active); err != nil || !active {
-			tx.Rollback()
+			_ = tx.Rollback()
 			if err != nil {
 				return err
 			}
@@ -238,7 +238,7 @@ func (s *Store) withTx(ctx context.Context, begin func(context.Context, int64) (
 		}
 	}
 	if err := fn(&Tx{tx: tx, scopedURL: s.ownerID != 0}); err != nil {
-		tx.Rollback()
+		_ = tx.Rollback()
 		return err
 	}
 	return tx.Commit()
@@ -273,7 +273,7 @@ func (s *Store) Backup(dir string, keep int, now time.Time) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer os.Remove(f.Name())
+	defer func() { _ = os.Remove(f.Name()) }()
 	if err = f.Close(); err != nil {
 		return "", err
 	}

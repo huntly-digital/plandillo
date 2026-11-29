@@ -66,7 +66,7 @@ func TestTrashedTasksOverMCP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { _ = st.Close() })
 	ctx := context.Background()
 	svc := service.New(st, events.NewBus(), time.UTC)
 	p, err := svc.CreateProject(ctx, service.ActorDenis, service.ProjectInput{Name: "p", Slug: "p", Key: "TP"})
@@ -113,7 +113,7 @@ func TestWikiToolsOverMCP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { _ = st.Close() })
 	svc := service.New(st, events.NewBus(), time.UTC)
 	if _, err := svc.CreateProject(context.Background(), service.ActorDenis, service.ProjectInput{Name: "p", Slug: "p"}); err != nil {
 		t.Fatal(err)
@@ -192,7 +192,7 @@ func TestAgentAttributionOverHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { _ = st.Close() })
 	ctx := context.Background()
 	svc := service.New(st, events.NewBus(), time.UTC)
 	if _, err := svc.CreateProject(ctx, service.ActorDenis, service.ProjectInput{Name: "Agents", Key: "AG"}); err != nil {

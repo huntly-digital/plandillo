@@ -39,7 +39,7 @@ func newBoard(t *testing.T) *board {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { _ = st.Close() })
 	bus := events.NewBus()
 	svc := service.New(st, bus, time.UTC)
 	token, err := svc.EnsureMCPSettings(context.Background())
@@ -200,11 +200,11 @@ func TestBrowserSignInIsRefreshedAndSaved(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.FormValue("grant_type") != "refresh_token" || r.FormValue("refresh_token") != "r1" {
 			w.WriteHeader(http.StatusBadRequest)
-			fmt.Fprint(w, `{"error":"invalid_grant"}`)
+			_, _ = fmt.Fprint(w, `{"error":"invalid_grant"}`)
 			return
 		}
 		// The local board accepts its workspace token, which stands in for a fresh access token here.
-		fmt.Fprintf(w, `{"access_token":%q,"token_type":"Bearer","refresh_token":"r2","expires_in":3600}`, b.token)
+		_, _ = fmt.Fprintf(w, `{"access_token":%q,"token_type":"Bearer","refresh_token":"r2","expires_in":3600}`, b.token)
 	}))
 	defer tokens.Close()
 	a := &app{getenv: func(k string) string { return b.env[k] }}
@@ -242,7 +242,9 @@ func TestBuildArgs(t *testing.T) {
 		t.Fatalf("got %#v, %v", got, err)
 	}
 	file := filepath.Join(t.TempDir(), "args.json")
-	os.WriteFile(file, []byte(`{"id":"B"}`), 0o600)
+	if err := os.WriteFile(file, []byte(`{"id":"B"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if got, err := buildArgs([]string{"@" + file}, schema, nil); err != nil || got["id"] != "B" {
 		t.Fatalf("@file: %#v, %v", got, err)
 	}
@@ -311,8 +313,12 @@ func TestSkillsStatusAndUpdate(t *testing.T) {
 		t.Fatalf("update without installed skills: exit %d %q", code, errs)
 	}
 	claude := filepath.Join(home, ".claude", "skills")
-	os.MkdirAll(filepath.Join(claude, "plandillo"), 0o755)
-	os.WriteFile(filepath.Join(claude, "plandillo", "SKILL.md"), []byte("old"), 0o644)
+	if err := os.MkdirAll(filepath.Join(claude, "plandillo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(claude, "plandillo", "SKILL.md"), []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	report, errs := skillsJSON("skills")
 	if report.ToUpdate != len(skills.Names()) || !strings.Contains(errs, "skills update") {
@@ -352,8 +358,12 @@ func TestHook(t *testing.T) {
 	if code, out, _ := b.run("", "hook", "session-start"); code != exitOK || !strings.HasPrefix(out, startReminder) || strings.Contains(out, "skills update") {
 		t.Fatalf("session-start: exit %d %q", code, out)
 	}
-	os.MkdirAll(filepath.Join(home, ".claude", "skills", "plandillo"), 0o755)
-	os.WriteFile(filepath.Join(home, ".claude", "skills", "plandillo", "SKILL.md"), []byte("old"), 0o644)
+	if err := os.MkdirAll(filepath.Join(home, ".claude", "skills", "plandillo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".claude", "skills", "plandillo", "SKILL.md"), []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if _, out, _ := b.run("", "hook", "session-start"); !strings.Contains(out, "plandillo-cli skills update") {
 		t.Fatalf("session-start with stale skills: %q", out)
 	}

@@ -62,7 +62,7 @@ type fakePush struct {
 }
 
 func (f *fakePush) RoundTrip(r *http.Request) (*http.Response, error) {
-	io.Copy(io.Discard, r.Body)
+	_, _ = io.Copy(io.Discard, r.Body)
 	f.mu.Lock()
 	f.reqs = append(f.reqs, r)
 	f.mu.Unlock()
@@ -78,7 +78,7 @@ func setup(t *testing.T) (*Push, *fakePush, int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { ad.Close() })
+	t.Cleanup(func() { _ = ad.Close() })
 	owner, err := store.EnsureLocalUser(ad.Connection())
 	if err != nil {
 		t.Fatal(err)
@@ -137,7 +137,9 @@ func verifyVAPID(t *testing.T, p *Push, header, aud string) {
 	}
 	jwt := strings.Split(parts[0], ".")
 	var claims map[string]any
-	json.Unmarshal(mustB64(t, jwt[1]), &claims)
+	if err := json.Unmarshal(mustB64(t, jwt[1]), &claims); err != nil {
+		t.Fatal(err)
+	}
 	if claims["aud"] != aud || claims["sub"] != "https://plandillo.test" {
 		t.Fatalf("claims %v", claims)
 	}

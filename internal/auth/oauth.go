@@ -31,7 +31,7 @@ func (d *DB) AuthorizeOAuth(ctx context.Context, owner, space int64, req OAuthRe
 	if err != nil {
 		return "", err
 	}
-	defer tx.Rollback()
+	defer rollback(tx)
 	now := d.now()
 	if _, err = tx.Exec("DELETE FROM oauth_grants WHERE expires<=?", now.Unix()); err != nil {
 		return "", err
@@ -62,7 +62,7 @@ func (d *DB) ExchangeOAuth(ctx context.Context, issuer string, refresh bool, tok
 	if err != nil {
 		return out, err
 	}
-	defer tx.Rollback()
+	defer rollback(tx)
 	now := d.now()
 	out = OAuthTokens{AccessToken: "plo_" + rand.Text() + rand.Text(), RefreshToken: "plr_" + rand.Text() + rand.Text(), TokenType: "Bearer", ExpiresIn: int(OAuthAccessTTL.Seconds())}
 	set := "access_hash=?,refresh_hash=?,access_until=?"
@@ -153,7 +153,7 @@ func (d *DB) OAuthConnections(ctx context.Context, owner, workspace int64) ([]OA
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []OAuthConnection{}
 	for rows.Next() {
 		var c OAuthConnection

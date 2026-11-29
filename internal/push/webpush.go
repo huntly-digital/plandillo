@@ -69,7 +69,7 @@ func encrypt(plaintext []byte, p256dh, authSecret string, sender *ecdh.PrivateKe
 	}
 	var head bytes.Buffer
 	head.Write(salt)
-	binary.Write(&head, binary.BigEndian, uint32(4096)) // record size
+	_ = binary.Write(&head, binary.BigEndian, uint32(4096)) // record size
 	head.WriteByte(byte(len(asPub)))
 	head.Write(asPub)
 	return gcm.Seal(head.Bytes(), nonce, append(plaintext, 2), nil), nil // 0x02: the last (only) record, no padding
@@ -130,8 +130,8 @@ func (p *Push) send(ctx context.Context, sub target, msg message) error {
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
-	io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
+	defer func() { _ = res.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
 	switch {
 	case res.StatusCode == 404 || res.StatusCode == 410:
 		return errGone

@@ -58,7 +58,7 @@ func Router(d Deps) http.Handler {
 	if !d.SelfHost {
 		r.Use(localBrowserGuard)
 	}
-	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
+	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 	// /mcp is both the MCP endpoint and a screen of the web app: a browser navigation gets the app.
 	// /mcp/code is the same server in Code Mode (mcpserver/codemode.go), behind the same token.
 	mcp := bearer(d.Svc, d.MCP)
@@ -327,7 +327,7 @@ func (a *api) h(fn func(*http.Request) (any, error)) http.HandlerFunc {
 			}
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Content-Type", "image/png")
-			w.Write(c)
+			_, _ = w.Write(c)
 		case imageBytes:
 			writeImage(w, r, c)
 		case none:
@@ -357,7 +357,7 @@ func statusFor(code string) int {
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(v)
+	_ = json.NewEncoder(w).Encode(v)
 }
 
 func writeError(w http.ResponseWriter, code int, errCode, msg string) {
@@ -1018,7 +1018,7 @@ func (a *api) events(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no") // nginx would otherwise hold events back until its buffer fills
-	fmt.Fprint(w, ": connected\n\n")
+	_, _ = fmt.Fprint(w, ": connected\n\n")
 	fl.Flush()
 	ping := time.NewTicker(25 * time.Second)
 	defer ping.Stop()
@@ -1028,9 +1028,9 @@ func (a *api) events(w http.ResponseWriter, r *http.Request) {
 			return
 		case e := <-ch:
 			b, _ := json.Marshal(e)
-			fmt.Fprintf(w, "data: %s\n\n", b)
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", b)
 		case <-ping.C:
-			fmt.Fprint(w, ": ping\n\n")
+			_, _ = fmt.Fprint(w, ": ping\n\n")
 		}
 		fl.Flush()
 	}

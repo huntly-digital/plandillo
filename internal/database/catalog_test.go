@@ -26,12 +26,12 @@ func eachEngine(t *testing.T, test func(t *testing.T, db *DB, tx *Tx)) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 			tx, err := db.Begin()
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer tx.Rollback()
+			defer func() { _ = tx.Rollback() }()
 			if err = db.CreateSchema(tx); err != nil {
 				t.Fatal(err)
 			}
@@ -70,10 +70,14 @@ func testWorkspaceSlugs(t *testing.T, db *DB, tx *Tx) {
 	}
 	for rows.Next() {
 		var s string
-		rows.Scan(&s)
+		if err := rows.Scan(&s); err != nil {
+			t.Fatal(err)
+		}
 		got = append(got, s)
 	}
-	rows.Close()
+	if err := rows.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if want := "rabota rabota-2 rabota space-settings space space-2024"; strings.Join(got, " ") != want {
 		t.Fatalf("slugs = %q, want %q", got, want)
 	}
@@ -153,7 +157,9 @@ func TestBackupBeforeMigrations(t *testing.T) {
 	if err = copy.QueryRow("SELECT name FROM workspaces").Scan(&name); err != nil || name != "Old" {
 		t.Fatalf("backup content %q %v", name, err)
 	}
-	copy.Close()
+	if err := copy.Close(); err != nil {
+		t.Fatal(err)
+	}
 	tx, err := db.Begin()
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +170,9 @@ func TestBackupBeforeMigrations(t *testing.T) {
 	if err = tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
-	db.Close()
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if out, err = BackupBeforeMigrations(path, backups, time.Now()); err != nil || out != "" {
 		t.Fatalf("nothing pending, yet %q %v", out, err)
 	}

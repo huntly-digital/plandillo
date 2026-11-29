@@ -15,12 +15,12 @@ func TestPostgresConcurrentSetupAndInvite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Close()
+	defer func() { _ = a.Close() }()
 	b, err := OpenPostgres(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer b.Close()
+	defer func() { _ = b.Close() }()
 	run := func(fn func(*DB, int) error, want error) {
 		t.Helper()
 		results := make(chan error, 2)

@@ -44,7 +44,7 @@ func (d *DB) Devices(ctx context.Context, userID int64, cookie string) ([]Device
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []DeviceSession{}
 	for rows.Next() {
 		var s DeviceSession

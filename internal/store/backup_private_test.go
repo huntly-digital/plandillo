@@ -19,7 +19,7 @@ func TestPrivateSQLiteAndPublishedBackup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	for _, path := range []string{dbPath, dbPath + "-wal", dbPath + "-shm", dir} {
 		st, err := os.Stat(path)
 		if err != nil || st.Mode().Perm()&0077 != 0 {
@@ -55,7 +55,7 @@ func TestBackupRotationSkipsMigrationCopies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	copies := filepath.Join(dir, "copies")
 	if err := os.MkdirAll(copies, 0o700); err != nil {
 		t.Fatal(err)

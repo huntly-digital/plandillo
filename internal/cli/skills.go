@@ -133,10 +133,10 @@ func (a *app) skills(args []string) error {
 		n, _ := stale(report)
 		b, _ := json.Marshal(map[string]any{"version": Version, "skills": report, "to_update": n})
 		if n > 0 {
-			fmt.Fprintf(a.stderr, "Plandillo skills outdated or missing: %d; run plandillo-cli skills update\n", n)
+			_, _ = fmt.Fprintf(a.stderr, "Plandillo skills outdated or missing: %d; run plandillo-cli skills update\n", n)
 		}
 		if len(report) == 0 {
-			fmt.Fprintln(a.stderr, "No Plandillo skills found; install them with plandillo-cli skills update --agent claude-code (or codex)")
+			_, _ = fmt.Fprintln(a.stderr, "No Plandillo skills found; install them with plandillo-cli skills update --agent claude-code (or codex)")
 		}
 		return a.print(string(b), false)
 	}
@@ -161,7 +161,7 @@ func (a *app) skills(args []string) error {
 		updated = append(updated, path)
 	}
 	if len(updated) > 0 {
-		fmt.Fprintln(a.stderr, "Skills updated; start a new agent session to load them.")
+		_, _ = fmt.Fprintln(a.stderr, "Skills updated; start a new agent session to load them.")
 	}
 	b, _ := json.Marshal(map[string]any{"version": Version, "updated": updated})
 	return a.print(string(b), false)
@@ -197,7 +197,7 @@ func writeAtomic(path string, data []byte, perm os.FileMode) error {
 		err = os.Rename(f.Name(), path)
 	}
 	if err != nil {
-		os.Remove(f.Name())
+		_ = os.Remove(f.Name())
 		return errors.Join(fmt.Errorf("write %s", path), err)
 	}
 	return nil

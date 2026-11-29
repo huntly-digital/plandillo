@@ -162,7 +162,7 @@ func (d *DB) DeletePasskey(ctx context.Context, owner int64, id, agent string) (
 	if err != nil {
 		return "", nil, err
 	}
-	defer tx.Rollback()
+	defer rollback(tx)
 	res, err := tx.Exec("DELETE FROM passkeys WHERE user_id=? AND credential_id=?", owner, id)
 	if err = requirePasskey(res, err); err != nil {
 		return "", nil, err

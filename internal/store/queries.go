@@ -139,7 +139,7 @@ func (t *Tx) ProjectPage(includeArchived, deleted, compact bool, limit, offset i
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []Project{}
 	byID := map[int64]int{}
 	bytes := 0
@@ -168,7 +168,7 @@ func (t *Tx) ProjectPage(includeArchived, deleted, compact bool, limit, offset i
 	if err != nil {
 		return nil, err
 	}
-	defer counts.Close()
+	defer func() { _ = counts.Close() }()
 	for counts.Next() {
 		var id int64
 		var key, cat string
@@ -424,7 +424,7 @@ func (t *Tx) ListTasks(f TaskFilter) ([]Task, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []Task{}
 	bytes := 0
 	for rows.Next() {
@@ -488,7 +488,7 @@ func (t *Tx) positions(query string, args ...any) ([]Pos, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []Pos
 	for rows.Next() {
 		var p Pos
@@ -559,16 +559,16 @@ func (t *Tx) TrashMatches(tasks, projects []TrashEntry) (bool, error) {
 		for rows.Next() {
 			var entry TrashEntry
 			if err := rows.Scan(&entry.ID, &entry.DeletedAt); err != nil {
-				rows.Close()
+				_ = rows.Close()
 				return false, err
 			}
 			if !remaining[entry] {
-				rows.Close()
+				_ = rows.Close()
 				return false, nil
 			}
 			delete(remaining, entry)
 		}
-		rows.Close()
+		_ = rows.Close()
 		if err := rows.Err(); err != nil {
 			return false, err
 		}
@@ -616,7 +616,7 @@ func (t *Tx) SearchNumber(digits string, limit int) ([]SearchHit, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []SearchHit{}
 	for rows.Next() {
 		var h SearchHit
@@ -659,7 +659,7 @@ func (t *Tx) search(q, col, snippet string, limit int) ([]SearchHit, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var h SearchHit
 		if err := rows.Scan(&h.ID, &h.ProjectID, &h.Code, &h.Title, &h.Status, &h.StatusName, &h.StatusColor, &h.Snippet); err != nil {
@@ -690,7 +690,7 @@ func (t *Tx) ListNotes(taskID int64, limit, offset int) ([]Note, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []Note{}
 	bytes := 0
 	for rows.Next() {
@@ -733,7 +733,7 @@ func (t *Tx) ListActivity(taskID int64, limit int) ([]Activity, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []Activity{}
 	for rows.Next() {
 		a, err := scanActivity(rows)

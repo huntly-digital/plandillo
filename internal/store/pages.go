@@ -39,7 +39,7 @@ func (t *Tx) PageHeaders(projectID int64, limit, offset int) ([]Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []Page{}
 	for rows.Next() {
 		var p Page
@@ -76,7 +76,7 @@ func (t *Tx) WalkBacklinkCandidates(projectID, excludeID int64, visit func(id in
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var id int64
 		var title, body string
@@ -112,7 +112,7 @@ func (t *Tx) LinkedPageTitles(projectID int64, keys []string) (map[string]PageRe
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	found := make(map[string]PageRef, len(keys))
 	for rows.Next() {
 		var key string
@@ -130,7 +130,7 @@ func (t *Tx) queryPages(q string, args ...any) ([]Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []Page{}
 	for rows.Next() {
 		p, err := scanPage(rows)
@@ -219,7 +219,7 @@ func (t *Tx) WalkTaskMentions(code string, visit func(id int64, title, slug, bod
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var id int64
 		var title, slug, body string

@@ -96,7 +96,7 @@ func (a *app) open(ctx context.Context, path string) (*conn, error) {
 			src = &savingSource{src: oc.TokenSource(context.WithoutCancel(ctx), g.Token), grant: g,
 				save: func() error { return a.saveConfig(cfg) },
 				warn: func(err error) {
-					fmt.Fprintf(a.stderr, "plandillo-cli: warning: the refreshed sign-in was not saved, run login again later: %v\n", err)
+					_, _ = fmt.Fprintf(a.stderr, "plandillo-cli: warning: the refreshed sign-in was not saved, run login again later: %v\n", err)
 				}}
 			ts = src
 		}
@@ -183,7 +183,7 @@ func (a *app) call(ctx context.Context, name string, args []string) error {
 	if err != nil {
 		return err
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	list, err := c.toolList(ctx)
 	if err != nil {
 		return err
@@ -221,7 +221,7 @@ func (a *app) code(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	return a.callTool(ctx, c, "code", map[string]any{"code": string(js)})
 }
 
@@ -234,7 +234,7 @@ func (a *app) tools(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	list, err := c.toolList(ctx)
 	if err != nil {
 		return err
@@ -257,7 +257,9 @@ func (a *app) tools(ctx context.Context, args []string) error {
 		return a.print(string(b), false)
 	}
 	for _, t := range list {
-		fmt.Fprintf(a.stdout, "%-15s %-5s %s\n", t.Name, access(t.Name), t.Description)
+		if _, err := fmt.Fprintf(a.stdout, "%-15s %-5s %s\n", t.Name, access(t.Name), t.Description); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -294,12 +296,14 @@ func (a *app) status(ctx context.Context) error {
 			signIn += " (with Code Mode)"
 		}
 	}
-	fmt.Fprintf(a.stdout, "board:   %s\nsign-in: %s\nskills:  %s\n", base, signIn, a.skillsLine())
+	if _, err := fmt.Fprintf(a.stdout, "board:   %s\nsign-in: %s\nskills:  %s\n", base, signIn, a.skillsLine()); err != nil {
+		return err
+	}
 	c, err := a.open(ctx, "/mcp")
 	if err != nil {
 		return err
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	list, err := c.toolList(ctx)
 	if err != nil {
 		return err
@@ -312,8 +316,8 @@ func (a *app) status(ctx context.Context) error {
 		}
 	}
 	sort.Strings(names)
-	fmt.Fprintf(a.stdout, "access:  %s\ntools:   %d (%s)\n", mode, len(list), strings.Join(names, ", "))
-	return nil
+	_, err = fmt.Fprintf(a.stdout, "access:  %s\ntools:   %d (%s)\n", mode, len(list), strings.Join(names, ", "))
+	return err
 }
 
 func (a *app) logout() error {
@@ -324,6 +328,6 @@ func (a *app) logout() error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	fmt.Fprintln(a.stderr, "Signed out: removed "+path)
+	_, _ = fmt.Fprintln(a.stderr, "Signed out: removed "+path)
 	return nil
 }

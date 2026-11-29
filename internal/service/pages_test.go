@@ -488,12 +488,16 @@ func TestWritePageActorClaude(t *testing.T) {
 func TestAppendToPage(t *testing.T) {
 	s := newSvc(t)
 	mustProject(t, s, "a")
-	s.WritePage(ctx, ActorClaude, "a", WritePageInput{Title: "Log", BodyMD: "first\n"})
+	if _, _, err := s.WritePage(ctx, ActorClaude, "a", WritePageInput{Title: "Log", BodyMD: "first\n"}); err != nil {
+		t.Fatal(err)
+	}
 	got, err := s.AppendToPage(ctx, ActorClaude, "a", "log", "second")
 	if err != nil || got.BodyMD != "first\n\nsecond" {
 		t.Fatalf("append: %v %q", err, got.BodyMD)
 	}
-	s.WritePage(ctx, ActorClaude, "a", WritePageInput{Title: "Empty"})
+	if _, _, err := s.WritePage(ctx, ActorClaude, "a", WritePageInput{Title: "Empty"}); err != nil {
+		t.Fatal(err)
+	}
 	if got, err = s.AppendToPage(ctx, ActorClaude, "a", "Empty", "only"); err != nil || got.BodyMD != "only" {
 		t.Fatalf("append to empty: %v %q", err, got.BodyMD)
 	}
@@ -538,7 +542,9 @@ func TestWritePageMissingWithExpectedIsConflict(t *testing.T) {
 func TestWritePageKeepsStoredTitleCasing(t *testing.T) {
 	s := newSvc(t)
 	mustProject(t, s, "a")
-	s.WritePage(ctx, ActorClaude, "a", WritePageInput{Title: "Настройки", BodyMD: "1"})
+	if _, _, err := s.WritePage(ctx, ActorClaude, "a", WritePageInput{Title: "Настройки", BodyMD: "1"}); err != nil {
+		t.Fatal(err)
+	}
 	got, created, err := s.WritePage(ctx, ActorClaude, "a", WritePageInput{Title: "настройки", BodyMD: "2"})
 	if err != nil || created || got.Title != "Настройки" || got.BodyMD != "2" {
 		t.Fatalf("%v %v %+v", err, created, got)
@@ -574,8 +580,12 @@ func TestTaskPagesEdges(t *testing.T) {
 	_, err = s.TaskPages(ctx, ts[1].Code)
 	wantCode(t, err, "not_found")
 
-	s.CreatePage(ctx, ActorDenis, "a", PageInput{Title: "PA", BodyMD: code})
-	s.CreatePage(ctx, ActorDenis, "b", PageInput{Title: "PB", BodyMD: "also " + code})
+	if _, err := s.CreatePage(ctx, ActorDenis, "a", PageInput{Title: "PA", BodyMD: code}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreatePage(ctx, ActorDenis, "b", PageInput{Title: "PB", BodyMD: "also " + code}); err != nil {
+		t.Fatal(err)
+	}
 	got, err := s.TaskPages(ctx, code)
 	if err != nil || len(got) != 2 || got[0].Project != "a" || got[1].Project != "b" {
 		t.Fatalf("two projects: %v %+v", err, got)
@@ -593,8 +603,12 @@ func TestExportIncludesPages(t *testing.T) {
 	pa := mustProject(t, s, "a")
 	mustProject(t, s, "b")
 	root, _ := s.CreatePage(ctx, ActorDenis, "a", PageInput{Title: "Root", BodyMD: "root body"})
-	s.CreatePage(ctx, ActorDenis, "a", PageInput{Title: "Kid", BodyMD: "kid body", ParentID: &root.ID})
-	s.CreatePage(ctx, ActorDenis, "b", PageInput{Title: "Other", BodyMD: "other body"})
+	if _, err := s.CreatePage(ctx, ActorDenis, "a", PageInput{Title: "Kid", BodyMD: "kid body", ParentID: &root.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreatePage(ctx, ActorDenis, "b", PageInput{Title: "Other", BodyMD: "other body"}); err != nil {
+		t.Fatal(err)
+	}
 	e, err := s.Export(ctx, 0)
 	if err != nil || len(e.Pages) != 3 {
 		t.Fatalf("all: %v %+v", err, e.Pages)

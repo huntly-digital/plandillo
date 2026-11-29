@@ -79,7 +79,7 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	err := fs.Parse(args)
 	switch {
 	case errors.Is(err, flag.ErrHelp):
-		fmt.Fprint(stdout, usage)
+		_, _ = fmt.Fprint(stdout, usage)
 		return exitOK
 	case err != nil:
 		return a.report(usageError("%v\n\n%s", err, usage))
@@ -92,11 +92,11 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 func (a *app) run(ctx context.Context, cmd string, args []string) error {
 	switch cmd {
 	case "help":
-		fmt.Fprint(a.stdout, usage)
-		return nil
+		_, err := fmt.Fprint(a.stdout, usage)
+		return err
 	case "version":
-		fmt.Fprintln(a.stdout, Version)
-		return nil
+		_, err := fmt.Fprintln(a.stdout, Version)
+		return err
 	case "login":
 		return a.login(ctx, args)
 	case "logout":
@@ -124,7 +124,7 @@ func (a *app) report(err error) int {
 		e = &exitError{exitTool, err.Error()}
 	}
 	if e.msg != "" {
-		fmt.Fprintln(a.stderr, strings.TrimRight(e.msg, "\n"))
+		_, _ = fmt.Fprintln(a.stderr, strings.TrimRight(e.msg, "\n"))
 	}
 	return e.code
 }
@@ -141,6 +141,6 @@ func (a *app) print(text string, isError bool) error {
 			text = string(b)
 		}
 	}
-	fmt.Fprintln(a.stdout, text)
-	return nil
+	_, err := fmt.Fprintln(a.stdout, text)
+	return err
 }

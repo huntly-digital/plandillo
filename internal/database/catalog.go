@@ -192,7 +192,7 @@ func CheckSQLiteLayout(path string) error {
 	if err != nil {
 		return err
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	var valid, occupied bool
 	err = db.QueryRowContext(context.Background(), "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='plandillo_installation'),EXISTS(SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%')").Scan(&valid, &occupied)
 	if err == nil && occupied && !valid {

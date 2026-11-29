@@ -198,7 +198,7 @@ func TestSharedSQLiteBackupRestoresOwnerAndContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer restored.Close()
+	defer func() { _ = restored.Close() }()
 	u, err := restored.Authenticate("owner", testPassword)
 	if err != nil {
 		t.Fatal("restore credentials", err)

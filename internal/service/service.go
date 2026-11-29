@@ -1090,7 +1090,7 @@ func applyCustom(tx *store.Tx, t *store.Task, in map[string]any) error {
 			}
 		case "url":
 			u, ok := v.(string)
-			if !ok || !(strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")) {
+			if !ok || !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
 				return invalid("field %q must be an http(s) link", f.Name)
 			}
 			out[id] = u

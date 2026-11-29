@@ -2,7 +2,7 @@ package store
 
 import (
 	"context"
-"errors"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -24,7 +24,7 @@ func TestSharedInstallRejectsPreviousLayoutAndPreservesHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	s := &Store{db: db}
 	old, err := migrations.ReadFile(dir + "/001_init.sql")
 	if err != nil {
@@ -53,7 +53,7 @@ func TestSharedInstallRejectsPreviousLayoutAndPreservesHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = s.migrate(nil); !errors.Is(err,database.ErrPreviousLayout) {
+	if err = s.migrate(nil); !errors.Is(err, database.ErrPreviousLayout) {
 		t.Fatal(err)
 	}
 	var parent, creator, author, actor string

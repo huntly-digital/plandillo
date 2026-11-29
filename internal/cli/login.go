@@ -45,7 +45,7 @@ func (a *app) login(ctx context.Context, args []string) error {
 		return err
 	}
 	if u, _ := url.Parse(base); u.Scheme == "http" && !loopback(u.Hostname()) {
-		fmt.Fprintf(a.stderr, "plandillo-cli: warning: %s is not HTTPS, so the token travels unencrypted\n", base)
+		_, _ = fmt.Fprintf(a.stderr, "plandillo-cli: warning: %s is not HTTPS, so the token travels unencrypted\n", base)
 	}
 	if cfg.URL != base {
 		cfg = &config{URL: base}
@@ -68,7 +68,7 @@ func (a *app) login(ctx context.Context, args []string) error {
 		if err := a.saveConfig(cfg); err != nil {
 			return err
 		}
-		fmt.Fprintf(a.stderr, "Signed in to %s with a workspace token: %d tools.\n", base, n)
+		_, _ = fmt.Fprintf(a.stderr, "Signed in to %s with a workspace token: %d tools.\n", base, n)
 		return nil
 	}
 
@@ -78,15 +78,15 @@ func (a *app) login(ctx context.Context, args []string) error {
 	}
 	codes := make(chan callback, 1)
 	srv := &http.Server{Handler: callbackHandler(codes), ReadHeaderTimeout: 10 * time.Second}
-	go srv.Serve(ln)
-	defer srv.Close()
+	go func() { _ = srv.Serve(ln) }() // returns ErrServerClosed once login ends
+	defer func() { _ = srv.Close() }()
 	redirect := "http://" + ln.Addr().String() + "/callback"
 	fetch := func(ctx context.Context, args *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
 		select { // drop a callback left from an earlier page reload
 		case <-codes:
 		default:
 		}
-		fmt.Fprintf(a.stderr, "Open this address to sign in to %s:\n  %s\n", base, args.URL)
+		_, _ = fmt.Fprintf(a.stderr, "Open this address to sign in to %s:\n  %s\n", base, args.URL)
 		openBrowser(args.URL)
 		select {
 		case cb := <-codes:
@@ -143,7 +143,7 @@ func (a *app) login(ctx context.Context, args []string) error {
 	if err := a.saveConfig(cfg); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.stderr, "Signed in to %s: %d tools.\n", base, n)
+	_, _ = fmt.Fprintf(a.stderr, "Signed in to %s: %d tools.\n", base, n)
 	return nil
 }
 
@@ -151,7 +151,7 @@ func (a *app) login(ctx context.Context, args []string) error {
 func (a *app) check(ctx context.Context, base, path string, ts oauth2.TokenSource, h auth.OAuthHandler) (int, error) {
 	c, err := a.dial(ctx, base, path, ts, h)
 	if err == nil {
-		defer c.Close()
+		defer func() { _ = c.Close() }()
 		var list []any
 		for _, err = range c.Tools(ctx, nil) {
 			if err != nil {
@@ -194,7 +194,7 @@ func callbackHandler(codes chan<- callback) http.Handler {
 		if cb.err != nil {
 			http.Error(w, cb.err.Error(), http.StatusBadRequest)
 		} else {
-			fmt.Fprintln(w, "Plandillo CLI is signed in. You can close this tab.")
+			_, _ = fmt.Fprintln(w, "Plandillo CLI is signed in. You can close this tab.")
 		}
 		select {
 		case codes <- cb:
@@ -226,6 +226,6 @@ func openBrowser(u string) {
 		cmd = exec.Command("xdg-open", u)
 	}
 	if cmd.Start() == nil {
-		go cmd.Wait()
+		go func() { _ = cmd.Wait() }() // reap the opener; its exit status does not matter
 	}
 }

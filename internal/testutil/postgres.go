@@ -31,11 +31,11 @@ func PostgresDSN(t testing.TB) string {
 	}
 	name := fmt.Sprintf("plandillo_test_%x", rand.Text()[:16])
 	if _, err = conn.Exec(ctx, `CREATE DATABASE `+pgx.Identifier{name}.Sanitize()); err != nil {
-		conn.Close(ctx)
+		_ = conn.Close(ctx)
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		defer conn.Close(ctx)
+		defer func() { _ = conn.Close(ctx) }()
 		if _, err := conn.Exec(ctx, `DROP DATABASE `+pgx.Identifier{name}.Sanitize()+` WITH (FORCE)`); err != nil {
 			t.Error(err)
 		}

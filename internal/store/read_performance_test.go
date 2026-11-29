@@ -21,7 +21,7 @@ func BenchmarkBoardCards(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	b.Cleanup(func() { st.Close() })
+	b.Cleanup(func() { _ = st.Close() })
 	ctx := b.Context()
 	err = st.WithTx(ctx, func(tx *Tx) error {
 		for _, q := range []string{

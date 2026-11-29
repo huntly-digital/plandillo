@@ -261,11 +261,11 @@ func TestMCPTokenNeedsPassword(t *testing.T) {
 				}
 				var tok service.TokenInfo
 				rec := s.do("POST", path, `{"password":"`+testPassword+`"}`, c, nil)
-				if json.Unmarshal(rec.Body.Bytes(), &tok); rec.Code != 200 || "Bearer "+tok.Token != old {
+				if err := json.Unmarshal(rec.Body.Bytes(), &tok); err != nil || rec.Code != 200 || "Bearer "+tok.Token != old {
 					t.Fatalf("reveal with password: %d %s", rec.Code, rec.Body)
 				}
 				rec = s.do("POST", path+"/rotate", `{"password":"`+testPassword+`"}`, c, nil)
-				if json.Unmarshal(rec.Body.Bytes(), &tok); rec.Code != 200 || "Bearer "+tok.Token == old || bearerFor(t, ws) != "Bearer "+tok.Token {
+				if err := json.Unmarshal(rec.Body.Bytes(), &tok); err != nil || rec.Code != 200 || "Bearer "+tok.Token == old || bearerFor(t, ws) != "Bearer "+tok.Token {
 					t.Fatalf("rotate with password: %d %s", rec.Code, rec.Body)
 				}
 				old = "Bearer " + tok.Token

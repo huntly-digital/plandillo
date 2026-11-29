@@ -32,7 +32,7 @@ func newSvc(t *testing.T) *Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { _ = st.Close() })
 	return New(st, events.NewBus(), time.UTC)
 }
 
@@ -290,7 +290,9 @@ func TestSoftDeleteHidden(t *testing.T) {
 	if live, _ := s.ListTasks(ctx, store.TaskFilter{ProjectID: p.ID}); len(live) != 3 {
 		t.Fatalf("restore brought back %d tasks, want 3", len(live))
 	}
-	s.DeleteTasks(ctx, ActorDenis, []string{id(ts[2].ID)})
+	if _, err := s.DeleteTasks(ctx, ActorDenis, []string{id(ts[2].ID)}); err != nil {
+		t.Fatal(err)
+	}
 	if n, err := s.PurgeTrash(ctx, reviewedTrash(t, s)); err != nil || n != 1 {
 		t.Fatalf("purged %d, %v", n, err)
 	}
@@ -387,10 +389,12 @@ func TestClientKeyCreatesOnce(t *testing.T) {
 func TestSeedIdempotent(t *testing.T) {
 	s := newSvc(t)
 	path := filepath.Join(t.TempDir(), "seed.json")
-	os.WriteFile(path, []byte(`{"projects":[{"slug":"tracker","name":"Demo Tracker","key":"TRK","icon":"target","color":"#2D5CC9","description":"d"}],
+	if err := os.WriteFile(path, []byte(`{"projects":[{"slug":"tracker","name":"Demo Tracker","key":"TRK","icon":"target","color":"#2D5CC9","description":"d"}],
 		"tasks":[{"external_id":"ht-01","project":"tracker","title":"One","area":"UI","priority":"P0",
 		"status":"todo","planned_for":"2026-11-05","description_md":""},
-		{"external_id":"ht-02","project":"tracker","title":"Two","area":"Страницы","priority":"P1","status":"backlog"}]}`), 0o644)
+		{"external_id":"ht-02","project":"tracker","title":"Two","area":"Страницы","priority":"P1","status":"backlog"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if ok, err := s.Seed(ctx, path); !ok || err != nil {
 		t.Fatalf("seed: %v %v", ok, err)
 	}
@@ -439,11 +443,21 @@ func TestActivityActor(t *testing.T) {
 	s := newSvc(t)
 	mustProject(t, s, "p")
 	x := mustTasks(t, s, ActorClaude, NewTask{Project: "p", Title: "t"})[0]
-	s.UpdateTask(ctx, ActorDenis, x.Code, Changes{Title: ptr("t2"), Area: ptr("UI")})
-	s.MoveTask(ctx, ActorDenis, x.Code, MoveInput{Status: "doing"})
-	s.AddNote(ctx, ActorClaude, x.Code, "hi")
-	s.DeleteTasks(ctx, ActorClaude, []string{x.Code})
-	s.RestoreTask(ctx, ActorDenis, x.Code)
+	if _, err := s.UpdateTask(ctx, ActorDenis, x.Code, Changes{Title: ptr("t2"), Area: ptr("UI")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.MoveTask(ctx, ActorDenis, x.Code, MoveInput{Status: "doing"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddNote(ctx, ActorClaude, x.Code, "hi"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DeleteTasks(ctx, ActorClaude, []string{x.Code}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RestoreTask(ctx, ActorDenis, x.Code); err != nil {
+		t.Fatal(err)
+	}
 
 	d, err := s.GetTask(ctx, x.Code, 0)
 	if err != nil {
@@ -699,7 +713,9 @@ func TestProjectTrash(t *testing.T) {
 	}
 
 	// Emptying the trash removes the project for good and frees its slug and key.
-	s.DeleteProject(ctx, ActorDenis, p.ID)
+	if _, err := s.DeleteProject(ctx, ActorDenis, p.ID); err != nil {
+		t.Fatal(err)
+	}
 	if n, err := s.PurgeTrash(ctx, reviewedTrash(t, s)); err != nil || n != 1 {
 		t.Fatalf("purged %d tasks, %v; want 1", n, err)
 	}

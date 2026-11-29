@@ -34,7 +34,7 @@ func streamRows[T any](t *Tx, query string, args []any, scan func(scanner) (T, e
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		item, err := scan(rows)
 		if err != nil {
@@ -72,7 +72,7 @@ func (t *Tx) exportProjects(id int64, emit func(any) error) error {
 			var key, category string
 			var n int
 			if err := rows.Scan(&key, &category, &n); err != nil {
-				rows.Close()
+				_ = rows.Close()
 				return err
 			}
 			p.Counts[key] = n
@@ -80,7 +80,7 @@ func (t *Tx) exportProjects(id int64, emit func(any) error) error {
 				p.Open += n
 			}
 		}
-		rows.Close()
+		_ = rows.Close()
 		if err := rows.Err(); err != nil {
 			return err
 		}

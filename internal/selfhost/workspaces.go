@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -236,7 +237,7 @@ func (w *Workspaces) Remove(id int64) error {
 		if err != nil {
 			return err
 		}
-		defer db.Close()
+		defer func() { _ = db.Close() }()
 		return db.DropSchema()
 	}
 	p := w.path(id)
@@ -255,7 +256,9 @@ func (w *Workspaces) Close() {
 	for id, ws := range w.m {
 		ws.cancel()
 		w.tokens.replace(ws, "")
-		ws.st.Close()
+		if err := ws.st.Close(); err != nil {
+			slog.Error("close workspace store", "workspace", id, "err", err)
+		}
 		delete(w.m, id)
 	}
 }

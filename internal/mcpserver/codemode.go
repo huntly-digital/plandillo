@@ -51,7 +51,7 @@ func codeServer(svc *service.Service, tools *mcp.Server, execute evaluator) *mcp
 			if err != nil {
 				return nil, nil, err
 			}
-			defer sess.Close()
+			defer func() { _ = sess.Close() }()
 			callsCtx, cancelCalls := context.WithTimeout(ctx, codeTimeout)
 			defer cancelCalls()
 			var mu sync.Mutex
@@ -111,7 +111,7 @@ func declare(tools *mcp.Server) mcp.Middleware {
 			if err != nil {
 				return nil, err
 			}
-			defer sess.Close()
+			defer func() { _ = sess.Close() }()
 			tl, err := sess.ListTools(ctx, nil)
 			if err != nil {
 				return nil, err
@@ -134,7 +134,7 @@ func declarations(tools []*mcp.Tool) string {
 	for _, t := range tools {
 		var schema map[string]any
 		raw, _ := json.Marshal(t.InputSchema)
-		json.Unmarshal(raw, &schema)
+		_ = json.Unmarshal(raw, &schema)
 		fmt.Fprintf(&b, "  /** %s */\n  %s(args: %s): Promise<any>;\n", t.Description, t.Name, tsType(schema, "  "))
 	}
 	b.WriteString("};")

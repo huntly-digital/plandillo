@@ -41,7 +41,7 @@ func Run(ctx context.Context, timeout time.Duration, code string, call func(name
 	cm := vm.NewObject()
 	for _, t := range toolcatalog.MCPTools {
 		name := t.Name
-		cm.Set(name, func(fc goja.FunctionCall) goja.Value {
+		_ = cm.Set(name, func(fc goja.FunctionCall) goja.Value {
 			p, resolve, reject := vm.NewPromise()
 			out, err := func() (goja.Value, error) {
 				if calls++; calls > MaxCalls {
@@ -62,14 +62,14 @@ func Run(ctx context.Context, timeout time.Duration, code string, call func(name
 				return parse(goja.Undefined(), vm.ToValue(text))
 			}()
 			if err != nil {
-				reject(vm.NewGoError(err))
+				_ = reject(vm.NewGoError(err))
 			} else {
-				resolve(out)
+				_ = resolve(out)
 			}
 			return vm.ToValue(p)
 		})
 	}
-	vm.Set("codemode", cm)
+	_ = vm.Set("codemode", cm)
 
 	logs := []string{}
 	console := vm.NewObject()
@@ -98,9 +98,9 @@ func Run(ctx context.Context, timeout time.Duration, code string, call func(name
 		return goja.Undefined()
 	}
 	for _, k := range []string{"log", "info", "warn", "error", "debug"} {
-		console.Set(k, logf)
+		_ = console.Set(k, logf)
 	}
-	vm.Set("console", console)
+	_ = vm.Set("console", console)
 
 	src := strings.TrimRight(strings.TrimSpace(code), "; \n\t")
 	prog, err := goja.Compile("code.js", "("+src+"\n)", false)

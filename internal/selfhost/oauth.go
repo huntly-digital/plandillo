@@ -103,7 +103,7 @@ func validOAuthClient(c oauthClient) bool {
 	}
 	for _, uri := range c.Redirects {
 		u, e := url.Parse(uri)
-		if e != nil || len(uri) > 500 || u.Hostname() == "" || u.User != nil || strings.ContainsAny(uri, "#\\") || !(u.Scheme == "https" || u.Scheme == "http" && loopbackHost(u.Hostname())) {
+		if e != nil || len(uri) > 500 || u.Hostname() == "" || u.User != nil || strings.ContainsAny(uri, "#\\") || u.Scheme != "https" && (u.Scheme != "http" || !loopbackHost(u.Hostname())) {
 			return false
 		}
 	}

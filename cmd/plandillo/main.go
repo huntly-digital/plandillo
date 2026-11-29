@@ -98,7 +98,11 @@ func runSelfHost(ctx context.Context, cfg config.Config) error {
 	if err != nil {
 		return fmt.Errorf("open auth database: %w", err)
 	}
-	defer ad.Close()
+	defer func() {
+		if err := ad.Close(); err != nil {
+			slog.Error("close auth database", "err", err)
+		}
+	}()
 	mode := "selfhost"
 	if !cfg.SelfHost {
 		mode = "local"

@@ -22,9 +22,12 @@ func (a *app) hook(args []string) error {
 	switch args[0] {
 	case "session-start":
 		// The hook's stdout becomes context for the session.
-		fmt.Fprintln(a.stdout, startReminder)
+		if _, err := fmt.Fprintln(a.stdout, startReminder); err != nil {
+			return err
+		}
 		if n, _ := stale(skillReport(a.skillDirs(), nil)); n > 0 {
-			fmt.Fprintf(a.stdout, "Plandillo skills outdated or missing: %d; suggest that the user runs plandillo-cli skills update.\n", n)
+			_, err := fmt.Fprintf(a.stdout, "Plandillo skills outdated or missing: %d; suggest that the user runs plandillo-cli skills update.\n", n)
+			return err
 		}
 		return nil
 	case "stop":
@@ -37,8 +40,8 @@ func (a *app) hook(args []string) error {
 			return nil
 		}
 		out, _ := json.Marshal(map[string]string{"decision": "block", "reason": endChecklist})
-		fmt.Fprintln(a.stdout, string(out))
-		return nil
+		_, err := fmt.Fprintln(a.stdout, string(out))
+		return err
 	}
 	return usageError("unknown hook %q; use session-start or stop", args[0])
 }

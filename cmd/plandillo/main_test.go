@@ -57,7 +57,7 @@ func TestSharedMaintenanceWritesOneInstallationBackup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	base, err := store.Shared(db.Connection(), file)
 	if err != nil {
 		t.Fatal(err)

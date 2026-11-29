@@ -48,12 +48,14 @@ INSERT INTO html_documents(workspace_id,page_id,title,title_key) VALUES (?1,2,'P
 		return out
 	}
 	before := schema()
-	s.Close()
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
 
 	if s, err = Open(path); err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	if after := schema(); after != before {
 		t.Fatalf("indexes and triggers changed:\n%s\n%s", before, after)
 	}
@@ -102,5 +104,7 @@ INSERT INTO pages(workspace_id,project_id,title,title_key,position) VALUES (:wor
 	if err != nil {
 		t.Fatal("restart after the step:", err)
 	}
-	again.Close()
+	if err := again.Close(); err != nil {
+		t.Fatal(err)
+	}
 }

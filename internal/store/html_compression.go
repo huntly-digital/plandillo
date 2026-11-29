@@ -44,7 +44,7 @@ func decompressRevision(payload string, rawBytes int64) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("open compressed HTML revision: %w", err)
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 	r.Multistream(false)
 	body, err := io.ReadAll(io.LimitReader(r, rawBytes+1))
 	if err != nil {

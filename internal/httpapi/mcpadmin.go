@@ -118,7 +118,7 @@ func (a *api) checkServer(ctx context.Context) Check {
 		c.Detail = "нет ответа от /healthz"
 		return c
 	}
-	res.Body.Close()
+	_ = res.Body.Close()
 	ms := time.Since(start).Milliseconds()
 	c.OK, c.Value = res.StatusCode == 200, fmt.Sprintf("%d мс", ms)
 	c.Detail = "GET /healthz → " + strconv.Itoa(res.StatusCode)

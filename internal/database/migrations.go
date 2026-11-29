@@ -64,7 +64,7 @@ func appliedMigrations(query func(string, ...any) (*sql.Rows, error)) (map[int]b
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	done := map[int]bool{}
 	for rows.Next() {
 		var id int
@@ -92,7 +92,7 @@ func BackupBeforeMigrations(path, dir string, now time.Time) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	ctx := context.Background()
 	var installed, numbered bool
 	if err = db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='plandillo_installation'),EXISTS(SELECT 1 FROM sqlite_master WHERE name='plandillo_migrations')").Scan(&installed, &numbered); err != nil || !installed {
@@ -118,7 +118,7 @@ func BackupBeforeMigrations(path, dir string, now time.Time) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer os.Remove(f.Name())
+	defer func() { _ = os.Remove(f.Name()) }()
 	if err = f.Close(); err != nil {
 		return "", err
 	}
@@ -158,12 +158,12 @@ func addSpaceSlugs(tx *Tx) error {
 	for rows.Next() {
 		var v space
 		if err = rows.Scan(&v.id, &v.owner, &v.name); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return err
 		}
 		all = append(all, v)
 	}
-	rows.Close()
+	_ = rows.Close()
 	if err = rows.Err(); err != nil {
 		return err
 	}
@@ -213,7 +213,7 @@ func autoincrementIDs(tx *Tx) error {
 			if _, err = tx.Exec("CREATE TABLE plandillo_sequence_init(id INTEGER PRIMARY KEY AUTOINCREMENT); DROP TABLE plandillo_sequence_init; PRAGMA writable_schema=ON"); err != nil {
 				return err
 			}
-			defer tx.Exec("PRAGMA writable_schema=OFF")
+			defer func() { _, _ = tx.Exec("PRAGMA writable_schema=OFF") }() // for early returns; the success path switches it off and checks below
 			changed = true
 		}
 		if _, err = tx.Exec("UPDATE sqlite_master SET sql=? WHERE type='table' AND name=?", rowidColumn.ReplaceAllString(ddl, "$0 AUTOINCREMENT"), table); err != nil {

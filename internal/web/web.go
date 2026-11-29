@@ -69,7 +69,7 @@ func handler(sub fs.FS) http.Handler {
 // so without it the browser has nothing to revalidate with and downloads these files on every load.
 func etags(sub fs.FS) map[string]string {
 	out := map[string]string{}
-	fs.WalkDir(sub, ".", func(p string, d fs.DirEntry, err error) error {
+	_ = fs.WalkDir(sub, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || strings.HasPrefix(p, "assets/") {
 			return nil
 		}
@@ -86,7 +86,10 @@ func etags(sub fs.FS) map[string]string {
 // does not send the bundle uncompressed. Fonts and images are compressed already.
 func precompress(sub fs.FS) map[string][]byte {
 	out := map[string][]byte{}
-	fs.WalkDir(sub, ".", func(p string, d fs.DirEntry, err error) error {
+	_ = fs.WalkDir(sub, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
 		switch path.Ext(p) {
 		case ".js", ".css", ".svg", ".html":
 		default:
@@ -98,8 +101,8 @@ func precompress(sub fs.FS) map[string][]byte {
 		}
 		var buf bytes.Buffer
 		zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
-		zw.Write(raw)
-		zw.Close()
+		_, _ = zw.Write(raw)
+		_ = zw.Close()
 		if buf.Len() < len(raw) {
 			out[p] = buf.Bytes()
 		}

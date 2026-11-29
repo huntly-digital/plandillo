@@ -207,7 +207,7 @@ func TestPostgresSchemaFamily(t *testing.T) {
 			if err != nil {
 				t.Fatal("open test database")
 			}
-			defer conn.Close(ctx)
+			defer func() { _ = conn.Close(ctx) }()
 			if tt.setup != "" {
 				if _, err := conn.Exec(ctx, tt.setup); err != nil {
 					t.Fatal(err)
@@ -223,12 +223,12 @@ func TestPostgresSchemaFamily(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer profile.Close()
+			defer func() { _ = profile.Close() }()
 			tx, err := profile.Begin()
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer tx.Rollback()
+			defer func() { _ = tx.Rollback() }()
 			if err := profile.CreateSchema(tx); err != nil {
 				t.Fatal(err)
 			}
@@ -249,7 +249,7 @@ func TestPostgresSchemaFamily(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer catalog.Close()
+			defer func() { _ = catalog.Close() }()
 			ids, err := catalog.WorkspaceSchemas(ctx)
 			if err != nil || len(ids) != 1 || ids[0] != 42 {
 				t.Fatalf("workspace schemas %v, %v", ids, err)

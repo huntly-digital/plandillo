@@ -42,7 +42,7 @@ func (s *Store) Spaces(ctx context.Context, owner int64) ([]Space, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []Space{}
 	for rows.Next() {
 		v, e := scanSpace(rows)
@@ -92,7 +92,7 @@ func (s *Store) ChangeSpace(ctx context.Context, owner, id int64, in SpaceChange
 	if err != nil {
 		return v, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	// Acquire the writer before checking the last-space invariant, on both engines.
 	if _, err = tx.Exec("UPDATE users SET updated_at=updated_at WHERE id=? AND is_active=1", owner); err != nil {
 		return v, err
@@ -179,7 +179,7 @@ func EnsureLocalUser(db *database.DB) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	var id int64
 	err = tx.QueryRow("SELECT id FROM users WHERE username='local'").Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {

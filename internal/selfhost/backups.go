@@ -89,7 +89,7 @@ func (h *handler) downloadBackup(w http.ResponseWriter, r *http.Request, _ auth.
 		internalError(w, err)
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() {
 		writeError(w, 404, "not_found", "backup not found")

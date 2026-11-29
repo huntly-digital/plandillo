@@ -61,7 +61,7 @@ func newServerWith(t *testing.T, build func(context.Context, *service.Service, *
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Close() })
+	t.Cleanup(func() { _ = db.Close() })
 	ws := NewWorkspaces(context.Background(), dir, time.UTC, build)
 	ws.UsePostgres(dsn)
 	t.Cleanup(ws.Close)

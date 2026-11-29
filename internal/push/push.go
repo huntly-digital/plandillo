@@ -128,7 +128,9 @@ var texts = map[string][4]string{ // agent finished, today's plan, tasks for tod
 func (p *Push) deliver(t target, m message) {
 	switch err := p.send(p.ctx, t, m); {
 	case errors.Is(err, errGone):
-		p.db.Exec("DELETE FROM push_subscriptions WHERE endpoint=?", t.endpoint)
+		if _, derr := p.db.Exec("DELETE FROM push_subscriptions WHERE endpoint=?", t.endpoint); derr != nil {
+			slog.Warn("push: forget expired subscription", "err", derr)
+		}
 	case err != nil:
 		host := ""
 		if u, perr := url.Parse(t.endpoint); perr == nil {
@@ -158,7 +160,7 @@ func (p *Push) AgentDone(owner, space int64, t store.Task) {
 				all = append(all, x)
 			}
 		}
-		rows.Close()
+		_ = rows.Close()
 		for _, x := range all {
 			p.deliver(x, message{Title: texts[x.lang][0], Body: t.Code + " · " + t.Title, URL: "/" + slug + "/t/" + t.Code, Tag: "task-" + t.Code})
 		}
@@ -202,7 +204,7 @@ func (p *Push) morning(ctx context.Context, today Today) {
 			all = append(all, d)
 		}
 	}
-	rows.Close()
+	_ = rows.Close()
 	for _, d := range all {
 		loc, err := time.LoadLocation(d.tz)
 		if err != nil {

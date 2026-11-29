@@ -9,7 +9,7 @@ func (t *Tx) OpenIssueID(projectID int64, title string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var id int64
 		var candidate string
@@ -60,7 +60,7 @@ func (t *Tx) ListAttention(today string) ([]AttentionItem, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []AttentionItem{}
 	for rows.Next() {
 		var v AttentionItem

@@ -138,7 +138,7 @@ func initialize(db *database.DB) (*DB, error) {
 	}
 	tx, err := db.Begin()
 	if err == nil {
-		defer tx.Rollback()
+		defer rollback(tx)
 		err = db.CreateSchema(tx)
 		if err == nil {
 			err = db.EnsureCatalog(tx)
@@ -151,7 +151,7 @@ func initialize(db *database.DB) (*DB, error) {
 		}
 	}
 	if err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, fmt.Errorf("auth schema: %w", err)
 	}
 	return &DB{db: db, now: time.Now}, nil
@@ -383,7 +383,7 @@ func (d *DB) SetupAdmin(username, password string) (User, error) {
 	if err != nil {
 		return User{}, err
 	}
-	defer tx.Rollback()
+	defer rollback(tx)
 	var n int
 	if err := tx.QueryRow(`SELECT count(*) FROM users`).Scan(&n); err != nil {
 		return User{}, err
@@ -457,7 +457,7 @@ func (d *DB) ListInvites() ([]Invite, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []Invite{}
 	for rows.Next() {
 		var inv Invite
@@ -477,7 +477,7 @@ func (d *DB) ListUsers() ([]User, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []User{}
 	for rows.Next() {
 		var u User
@@ -501,7 +501,7 @@ func (d *DB) DeleteUser(id int64, confirmation string) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer rollback(tx)
 	if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
 		return err
 	}
@@ -556,7 +556,7 @@ func (d *DB) ReplacePassword(proof PasswordProof, digest PasswordDigest, agent s
 	if err != nil {
 		return "", nil, err
 	}
-	defer tx.Rollback()
+	defer rollback(tx)
 	result, err := tx.Exec(`UPDATE password_credentials SET password_hash = ? WHERE user_id = ? AND password_hash=?`, digest.hash, userID, proof.hash)
 	if err != nil {
 		return "", nil, err
@@ -588,7 +588,7 @@ func sessionHashes(rows *sql.Rows) ([]string, error) {
 	for rows.Next() {
 		var h string
 		if err := rows.Scan(&h); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return nil, err
 		}
 		ended = append(ended, h)

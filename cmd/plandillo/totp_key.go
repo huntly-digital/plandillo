@@ -45,7 +45,7 @@ func totpKey(dir string, postgres bool) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer os.Remove(file.Name())
+	defer func() { _ = os.Remove(file.Name()) }()
 	_, err = file.Write(key)
 	if err = errors.Join(err, file.Close()); err != nil {
 		return nil, err

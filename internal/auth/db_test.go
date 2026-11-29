@@ -23,7 +23,7 @@ func openTest(t *testing.T) *DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { d.Close() })
+	t.Cleanup(func() { _ = d.Close() })
 	return d
 }
 
@@ -40,7 +40,7 @@ func mkUser(d *DB, username, password string, admin bool) (User, error) {
 	if err != nil {
 		return User{}, err
 	}
-	defer tx.Rollback()
+	defer rollback(tx)
 	u, err := d.createUser(tx, username, digest, admin)
 	if err != nil {
 		return User{}, err
@@ -134,7 +134,7 @@ func TestSessionLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, exp, err := d.Session(tok2); err != nil || exp.Sub(time.Now()) < 29*24*time.Hour {
+	if _, exp, err := d.Session(tok2); err != nil || time.Until(exp) < 29*24*time.Hour {
 		t.Fatalf("expiry %v: %v", exp, err)
 	}
 	d.now = func() time.Time { return time.Now().Add(31 * 24 * time.Hour) }
@@ -162,10 +162,12 @@ func TestNewSessionPurgesExpired(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var h string
-		rows.Scan(&h)
+		if err := rows.Scan(&h); err != nil {
+			t.Fatal(err)
+		}
 		hashes = append(hashes, h)
 	}
 	if len(hashes) != 1 || hashes[0] != TokenHash(fresh) || hashes[0] == TokenHash(old) {
@@ -183,7 +185,7 @@ func TestInvitesSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	got := map[string]bool{}
 	for rows.Next() {
 		var name string

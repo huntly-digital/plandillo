@@ -42,7 +42,7 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { _ = st.Close() })
 	bus := events.NewBus()
 	svc := service.New(st, bus, time.UTC)
 	token, err := svc.EnsureMCPSettings(context.Background())
@@ -74,7 +74,7 @@ func do(t *testing.T, method, url, body string, hdr map[string]string) *http.Res
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { res.Body.Close() })
+	t.Cleanup(func() { _ = res.Body.Close() })
 	return res
 }
 
@@ -134,7 +134,9 @@ func TestRESTErrorsAndStatusConflict(t *testing.T) {
 	var er struct {
 		Error struct{ Code, Message string }
 	}
-	json.NewDecoder(res.Body).Decode(&er)
+	if err := json.NewDecoder(res.Body).Decode(&er); err != nil {
+		t.Fatal(err)
+	}
 	if res.StatusCode != 400 || er.Error.Code != "validation" {
 		t.Errorf("unknown project: %d %+v", res.StatusCode, er)
 	}
@@ -154,14 +156,18 @@ func TestRESTErrorsAndStatusConflict(t *testing.T) {
 		Key string
 	}
 	res = do(t, "GET", e.srv.URL+"/api/projects/1/statuses", "", nil)
-	json.NewDecoder(res.Body).Decode(&sts)
+	if err := json.NewDecoder(res.Body).Decode(&sts); err != nil {
+		t.Fatal(err)
+	}
 	ids := map[string]int64{}
 	for _, s := range sts {
 		ids[s.Key] = s.ID
 	}
 	url := e.srv.URL + "/api/statuses/" + id(ids["doing"])
 	res = do(t, "DELETE", url, "", nil)
-	json.NewDecoder(res.Body).Decode(&er)
+	if err := json.NewDecoder(res.Body).Decode(&er); err != nil {
+		t.Fatal(err)
+	}
 	if res.StatusCode != 409 || er.Error.Code != "status_in_use" {
 		t.Errorf("deleting a busy status: %d %+v, want 409 status_in_use", res.StatusCode, er)
 	}
@@ -208,7 +214,7 @@ func connect(t *testing.T, e *env) *mcp.ClientSession {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { cs.Close() })
+	t.Cleanup(func() { _ = cs.Close() })
 	return cs
 }
 
@@ -228,7 +234,9 @@ func toolNames(t *testing.T, cs *mcp.ClientSession) map[string]bool {
 func TestMCPToolsPolicyAndCallLog(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	e.svc.CreateProject(ctx, service.ActorDenis, service.ProjectInput{Name: "Demo Tracker", Slug: "tracker", Key: "TRK"})
+	if _, err := e.svc.CreateProject(ctx, service.ActorDenis, service.ProjectInput{Name: "Demo Tracker", Slug: "tracker", Key: "TRK"}); err != nil {
+		t.Fatal(err)
+	}
 	cs := connect(t, e)
 
 	// delete_tasks is off by default and hidden from tools/list.
@@ -328,14 +336,14 @@ func TestPlandilloSkillIsServedAndSentAsInstructions(t *testing.T) {
 	e := newEnv(t)
 	res := do(t, "GET", e.srv.URL+"/api/mcp/skill", "", nil)
 	body, _ := io.ReadAll(res.Body)
-	res.Body.Close()
+	_ = res.Body.Close()
 	if res.StatusCode != 200 || !strings.HasPrefix(string(body), "---\nname: plandillo\n") {
 		t.Fatalf("skill endpoint: %d %.40q", res.StatusCode, body)
 	}
 	for _, name := range []string{"plandillo", "plandillo-reference", "plandillo-setup", "plandillo-infographics"} {
 		res := do(t, "GET", e.srv.URL+"/api/mcp/skill/"+name, "", nil)
 		b, _ := io.ReadAll(res.Body)
-		res.Body.Close()
+		_ = res.Body.Close()
 		if res.StatusCode != 200 || !strings.HasPrefix(string(b), "---\nname: "+name+"\ndescription: Use when ") {
 			t.Errorf("skill %s: %d %.60q", name, res.StatusCode, b)
 		}
@@ -347,14 +355,14 @@ func TestPlandilloSkillIsServedAndSentAsInstructions(t *testing.T) {
 	}
 	res = do(t, "GET", e.srv.URL+"/api/mcp/install.sh", "", nil)
 	body, _ = io.ReadAll(res.Body)
-	res.Body.Close()
+	_ = res.Body.Close()
 	if res.StatusCode != 200 || !strings.HasPrefix(string(body), "#!/bin/sh\n") || !strings.Contains(string(body), "name: plandillo-setup") {
 		t.Fatalf("install.sh: %d %.40q", res.StatusCode, body)
 	}
 	for path, want := range map[string]string{"/api/cli/install.sh": "#!/bin/sh\n", "/api/cli/install.ps1": "# Plandillo: installs plandillo-cli"} {
 		res := do(t, "GET", e.srv.URL+path, "", nil)
 		b, _ := io.ReadAll(res.Body)
-		res.Body.Close()
+		_ = res.Body.Close()
 		if res.StatusCode != 200 || !strings.HasPrefix(string(b), want) {
 			t.Errorf("%s: %d %.40q", path, res.StatusCode, b)
 		}
@@ -373,7 +381,9 @@ func TestMCPCheckAndStatus(t *testing.T) {
 	e := newEnv(t)
 	res := do(t, "POST", e.srv.URL+"/api/mcp/check", "", nil)
 	var r CheckResult
-	json.NewDecoder(res.Body).Decode(&r)
+	if err := json.NewDecoder(res.Body).Decode(&r); err != nil {
+		t.Fatal(err)
+	}
 	if res.StatusCode != 200 || len(r.Checks) != 5 {
 		t.Fatalf("check: %d %+v", res.StatusCode, r)
 	}
@@ -390,7 +400,9 @@ func TestMCPCheckAndStatus(t *testing.T) {
 		Check  *CheckResult
 	}
 	res = do(t, "GET", e.srv.URL+"/api/mcp/status", "", nil)
-	json.NewDecoder(res.Body).Decode(&st)
+	if err := json.NewDecoder(res.Body).Decode(&st); err != nil {
+		t.Fatal(err)
+	}
 	if !st.Online || st.Check == nil {
 		t.Fatalf("status = %+v", st)
 	}
@@ -400,7 +412,9 @@ func TestMCPTokenRotation(t *testing.T) {
 	e := newEnv(t)
 	res := do(t, "POST", e.srv.URL+"/api/mcp/token/rotate", "", nil)
 	var tok service.TokenInfo
-	json.NewDecoder(res.Body).Decode(&tok)
+	if err := json.NewDecoder(res.Body).Decode(&tok); err != nil {
+		t.Fatal(err)
+	}
 	if res.StatusCode != 200 || tok.Token == "" || tok.Token == e.token || !strings.HasPrefix(tok.Masked, "dkt_••••") {
 		t.Fatalf("rotate: %d %+v", res.StatusCode, tok)
 	}
@@ -422,13 +436,17 @@ func TestSSE(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.Header.Get("X-Accel-Buffering") != "no" {
 		t.Error("the stream must ask reverse proxies not to buffer it")
 	}
 	buf := make([]byte, 256)
-	res.Body.Read(buf) // ": connected"
-	e.svc.CreateProject(context.Background(), service.ActorClaude, service.ProjectInput{Name: "P"})
+	if _, err := res.Body.Read(buf); err != nil { // ": connected"
+		t.Fatal(err)
+	}
+	if _, err := e.svc.CreateProject(context.Background(), service.ActorClaude, service.ProjectInput{Name: "P"}); err != nil {
+		t.Fatal(err)
+	}
 	n, _ := res.Body.Read(buf)
 	if got := string(buf[:n]); !strings.Contains(got, `"type":"project_changed"`) || !strings.Contains(got, `"actor":"claude"`) {
 		t.Fatalf("sse got %q", got)
@@ -445,7 +463,7 @@ func TestSSEStreamBudget(t *testing.T) {
 			cancel()
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { res.Body.Close(); cancel() })
+		t.Cleanup(func() { _ = res.Body.Close(); cancel() })
 		return res, cancel
 	}
 	var first context.CancelFunc
@@ -460,7 +478,9 @@ func TestSSEStreamBudget(t *testing.T) {
 	}
 	res, _ := open()
 	var body struct{ Error struct{ Code string } }
-	json.NewDecoder(res.Body).Decode(&body)
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: status %d: %v", res.StatusCode, err)
+	}
 	if res.StatusCode != http.StatusTooManyRequests || res.Header.Get("Retry-After") == "" || body.Error.Code != "too_many_streams" {
 		t.Fatalf("stream over the budget: status %d, Retry-After %q, code %q", res.StatusCode, res.Header.Get("Retry-After"), body.Error.Code)
 	}
@@ -480,7 +500,7 @@ func TestLocalMe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { _ = st.Close() })
 	svc := service.New(st, events.NewBus(), time.UTC)
 	h := Router(Deps{Svc: svc, Bus: events.NewBus(), AllowedHosts: []string{"localhost"}, MCP: http.NotFoundHandler(), Web: http.NotFoundHandler()})
 	req := httptest.NewRequest("GET", "/api/auth/me", nil)
@@ -498,7 +518,7 @@ func TestSelfCheckHints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { _ = st.Close() })
 	svc := service.New(st, events.NewBus(), time.UTC)
 	hints := func(selfHost bool) map[string]string {
 		a := &api{svc: svc, bus: events.NewBus(), mcp: mcpserver.Handler(svc, time.UTC), selfHost: selfHost}
@@ -664,7 +684,7 @@ func TestPostgresDatabaseSelfCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 	svc := service.New(st, events.NewBus(), time.UTC)
 	a := &api{svc: svc}
 	c := a.checkDB(context.Background())
@@ -781,7 +801,9 @@ func TestPushSubscriptionEndpoints(t *testing.T) {
 	e := newEnv(t)
 	var st service.PushState
 	res := do(t, "GET", e.srv.URL+"/api/push", "", nil)
-	json.NewDecoder(res.Body).Decode(&st)
+	if err := json.NewDecoder(res.Body).Decode(&st); err != nil {
+		t.Fatal(err)
+	}
 	if res.StatusCode != 200 || st.Enabled {
 		t.Fatalf("push off: %d %+v", res.StatusCode, st)
 	}
@@ -803,7 +825,9 @@ func TestPushSubscriptionEndpoints(t *testing.T) {
 		t.Fatalf("saved %+v", s)
 	}
 	res = do(t, "GET", e.srv.URL+"/api/push", "", map[string]string{"X-Push-Endpoint": "https://fcm.googleapis.com/fcm/send/abc"})
-	json.NewDecoder(res.Body).Decode(&st)
+	if err := json.NewDecoder(res.Body).Decode(&st); err != nil {
+		t.Fatal(err)
+	}
 	if !st.Enabled || st.PublicKey != "BKey" || st.Subscription == nil || st.Subscription.Lang != "uk" {
 		t.Fatalf("state %+v", st)
 	}
@@ -821,12 +845,16 @@ func TestPagesRESTNumericIDBeatsDigitSlug(t *testing.T) {
 	if res.StatusCode != 201 {
 		t.Fatalf("create target: %d", res.StatusCode)
 	}
-	json.NewDecoder(res.Body).Decode(&target)
+	if err := json.NewDecoder(res.Body).Decode(&target); err != nil {
+		t.Fatal(err)
+	}
 	res = do(t, "POST", api+"/projects", `{"name":"Decoy","slug":"`+id(target.ID)+`","key":"DCY"}`, nil)
 	if res.StatusCode != 201 {
 		t.Fatalf("create decoy with slug %d: %d", target.ID, res.StatusCode)
 	}
-	json.NewDecoder(res.Body).Decode(&decoy)
+	if err := json.NewDecoder(res.Body).Decode(&decoy); err != nil {
+		t.Fatal(err)
+	}
 
 	if res := do(t, "POST", api+"/projects/"+id(target.ID)+"/pages", `{"title":"Notes"}`, nil); res.StatusCode != 201 {
 		t.Fatalf("create page: %d", res.StatusCode)
@@ -848,7 +876,7 @@ func TestRotationStopsAdmittedCodeModeWrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { _ = st.Close() })
 	svc := service.New(st, events.NewBus(), time.UTC)
 	ctx := context.Background()
 	token, err := svc.EnsureMCPSettings(ctx)

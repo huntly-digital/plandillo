@@ -2,7 +2,7 @@
 IMAGE := plandillo:local
 NAME  := plandillo
 
-.PHONY: help install web build cli test test-postgres typecheck knip i18n check dev-api dev-web image rebuild stop logs clean
+.PHONY: help install web build cli test test-postgres lint typecheck knip i18n check dev-api dev-web image rebuild stop logs clean
 
 help: ## список целей
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -25,6 +25,9 @@ test: ## тесты бэкенда (HTTP-тесты открывают порт 
 test-postgres: ## тесты с PostgreSQL (нужен PLANDILLO_TEST_POSTGRES_DSN, отдельный тестовый сервер)
 	@test -n "$$PLANDILLO_TEST_POSTGRES_DSN" || (echo "Set PLANDILLO_TEST_POSTGRES_DSN to a disposable PostgreSQL server (role needs CREATEDB)"; exit 1)
 	go test ./...
+
+lint: ## golangci-lint с настройками по умолчанию (в check не входит)
+	golangci-lint run ./...
 
 typecheck: ## tsc --noEmit
 	cd web && bun run typecheck

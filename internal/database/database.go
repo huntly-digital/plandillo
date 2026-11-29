@@ -93,7 +93,7 @@ func PrivateFile(path string, create bool) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil {
 		return err
@@ -163,7 +163,7 @@ func OpenPostgres(dsn, schema string) (*DB, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	if err := raw.PingContext(ctx); err != nil {
-		raw.Close()
+		_ = raw.Close()
 		for _, known := range []error{errSchemaLayout, errRetiredSchemas} { // the bare message, never the DSN
 			if errors.Is(err, known) {
 				return nil, known
@@ -218,7 +218,7 @@ func (d *DB) begin(ctx context.Context, opts *sql.TxOptions, owner int64) (*Tx, 
 			_, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,1))", d.schema+"/"+strconv.FormatInt(owner, 10))
 		}
 		if err != nil {
-			tx.Rollback()
+			_ = tx.Rollback()
 			return nil, err
 		}
 	}
@@ -332,7 +332,7 @@ func (d *DB) DropSchema() error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.Exec(`DROP SCHEMA IF EXISTS ` + pgx.Identifier{d.schema}.Sanitize() + ` CASCADE`); err != nil {
 		return err
 	}

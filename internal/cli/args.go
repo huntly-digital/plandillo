@@ -17,7 +17,7 @@ import (
 func schemaOf(t *mcp.Tool) map[string]any {
 	var out map[string]any
 	if b, err := json.Marshal(t.InputSchema); err == nil {
-		json.Unmarshal(b, &out)
+		_ = json.Unmarshal(b, &out)
 	}
 	return out
 }

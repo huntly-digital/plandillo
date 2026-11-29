@@ -153,7 +153,7 @@ func sendPNG(w http.ResponseWriter, data []byte, versioned bool) {
 		cache = "private, max-age=31536000, immutable"
 	}
 	w.Header().Set("Cache-Control", cache)
-	w.Write(data)
+	_, _ = w.Write(data)
 }
 func (h *handler) updateProfile(w http.ResponseWriter, r *http.Request, u auth.User) {
 	var in struct{ Name string }

@@ -49,12 +49,12 @@ func TestSQLiteHTMLRevisionUpgradeAndBackup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	tx, err := db.Begin()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if err = db.EnsureCatalog(tx); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestSQLiteHTMLRevisionUpgradeAndBackup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer restored.Close()
+	defer func() { _ = restored.Close() }()
 	err = restored.WithTx(t.Context(), func(tx *Tx) error {
 		for i, want := range []string{"<p>Legacy</p>", body} {
 			doc, err := tx.Document(1, i+1)

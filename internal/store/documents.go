@@ -37,7 +37,7 @@ func (t *Tx) queryDocuments(query string, args ...any) ([]HTMLDocument, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []HTMLDocument{}
 	for rows.Next() {
 		d, err := scanDocument(rows)

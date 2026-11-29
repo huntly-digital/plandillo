@@ -94,7 +94,7 @@ func (t *Tx) ListStatuses(projectID int64) ([]Status, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []Status{}
 	for rows.Next() {
 		s, err := scanStatus(rows)
@@ -167,7 +167,7 @@ func (t *Tx) ListLabels(projectID int64) ([]Label, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []Label{}
 	for rows.Next() {
 		l, err := scanLabel(rows)
@@ -252,7 +252,7 @@ func (t *Tx) ListFields(projectID int64) ([]Field, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []Field{}
 	for rows.Next() {
 		f, err := scanField(rows)
@@ -320,7 +320,7 @@ func (t *Tx) ListViews(projectID int64) ([]View, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []View{}
 	for rows.Next() {
 		v, err := scanView(rows)
@@ -451,7 +451,7 @@ func (t *Tx) ListCalls(filter string, writeTools []string, limit int) ([]MCPCall
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []MCPCall{}
 	for rows.Next() {
 		var c MCPCall
@@ -500,7 +500,7 @@ func (t *Tx) ToolCallCounts(since string) (map[string]int, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	counts := map[string]int{}
 	for rows.Next() {
 		var name string
