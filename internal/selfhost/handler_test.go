@@ -98,8 +98,12 @@ func (s *server) login(name, pw string, hdr map[string]string) *httptest.Respons
 }
 
 func sessionCookie(rec *httptest.ResponseRecorder) *http.Cookie {
+	return cookieNamed(rec, "plandillo_session")
+}
+
+func cookieNamed(rec *httptest.ResponseRecorder, name string) *http.Cookie {
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == "plandillo_session" {
+		if c.Name == name {
 			return c
 		}
 	}
@@ -269,9 +273,86 @@ func TestLoginLogout(t *testing.T) {
 	if rec := s.do("GET", "/api/projects", "", c, nil); rec.Code != 401 {
 		t.Fatalf("after logout: %d", rec.Code)
 	}
-	rec = s.login("alice", testPassword, map[string]string{"X-Forwarded-Proto": "https"})
-	if c := sessionCookie(rec); c == nil || !c.Secure {
-		t.Fatalf("https login cookie not Secure: %+v", c)
+}
+
+var overHTTPS = map[string]string{"X-Forwarded-Proto": "https"}
+
+// A sibling subdomain can set a Domain cookie named plandillo_session but not one named __Host-plandillo_session.
+func TestHTTPSSessionCookieHasHostPrefix(t *testing.T) {
+	s := newServer(t)
+	s.addUser("alice")
+	rec := s.login("alice", testPassword, overHTTPS)
+	c := cookieNamed(rec, "__Host-plandillo_session")
+	if rec.Code != 200 || c == nil || !c.Secure || !c.HttpOnly || c.Path != "/" || c.Domain != "" || c.MaxAge <= 0 {
+		t.Fatalf("https login: %d %+v", rec.Code, c)
+	}
+	if old := sessionCookie(rec); old != nil && old.MaxAge >= 0 {
+		t.Errorf("https login set the unprefixed cookie: %+v", old)
+	}
+	if rec := s.do("GET", "/api/projects", "", c, overHTTPS); rec.Code != 200 {
+		t.Fatalf("projects with __Host- session: %d %s", rec.Code, rec.Body)
+	}
+	rec = s.do("POST", "/api/auth/logout", "", c, overHTTPS)
+	if out := cookieNamed(rec, "__Host-plandillo_session"); out == nil || out.MaxAge >= 0 {
+		t.Errorf("logout kept the __Host- cookie: %+v", out)
+	}
+	if out := sessionCookie(rec); out == nil || out.MaxAge >= 0 {
+		t.Errorf("logout kept the unprefixed cookie: %+v", out)
+	}
+	if rec := s.do("GET", "/api/projects", "", c, overHTTPS); rec.Code != 401 {
+		t.Fatalf("after logout: %d", rec.Code)
+	}
+}
+
+// Sessions issued before the prefix keep working over HTTPS and move to the prefixed name.
+func TestLegacySessionCookieMigrates(t *testing.T) {
+	s := newServer(t)
+	legacy, _ := s.addUser("alice")
+	for _, path := range []string{"/api/projects", "/api/auth/me", "/api/auth/sessions"} {
+		rec := s.do("GET", path, "", legacy, overHTTPS)
+		c := cookieNamed(rec, "__Host-plandillo_session")
+		if rec.Code != 200 || c == nil || c.Value != legacy.Value || !c.Secure || c.MaxAge <= 0 {
+			t.Fatalf("%s with legacy cookie: %d %+v", path, rec.Code, c)
+		}
+		if old := sessionCookie(rec); old == nil || old.MaxAge >= 0 {
+			t.Errorf("%s did not expire the legacy cookie: %+v", path, old)
+		}
+		if rec := s.do("GET", path, "", c, overHTTPS); rec.Code != 200 || cookieNamed(rec, "__Host-plandillo_session") != nil {
+			t.Fatalf("%s with migrated cookie: %d %v", path, rec.Code, rec.Result().Cookies())
+		}
+	}
+}
+
+// Cookie tossing: a sibling subdomain adds its own plandillo_session next to ours.
+func TestDuplicateSessionCookiesRefused(t *testing.T) {
+	s := newServer(t)
+	alice, _ := s.addUser("alice")
+	bob, _ := s.addUser("bob")
+	host := "__Host-plandillo_session="
+	for _, tc := range []struct {
+		cookie string
+		https  bool
+	}{
+		{"plandillo_session=" + alice.Value + "; plandillo_session=forged", false},
+		{"plandillo_session=forged; plandillo_session=" + alice.Value, false},
+		{"plandillo_session=" + alice.Value + "; plandillo_session=" + bob.Value, true},
+		{host + alice.Value + "; " + host + "forged", true},
+	} {
+		hdr := map[string]string{"Cookie": tc.cookie}
+		if tc.https {
+			hdr["X-Forwarded-Proto"] = "https"
+		}
+		for _, path := range []string{"/api/projects", "/api/auth/me"} {
+			if rec := s.do("GET", path, "", nil, hdr); rec.Code != 401 {
+				t.Errorf("%s with %q: %d, want 401", path, tc.cookie, rec.Code)
+			}
+		}
+	}
+	// The prefixed cookie cannot come from a sibling, so it wins over a tossed unprefixed one.
+	hdr := map[string]string{"Cookie": "plandillo_session=" + bob.Value + "; " + host + alice.Value, "X-Forwarded-Proto": "https"}
+	rec := s.do("GET", "/api/auth/me", "", nil, hdr)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"username":"alice"`) {
+		t.Fatalf("__Host- next to a tossed cookie: %d %s", rec.Code, rec.Body)
 	}
 }
 
@@ -830,5 +911,18 @@ func TestStreamsRelease(t *testing.T) {
 	done2()
 	if len(s.m) != 0 {
 		t.Fatalf("entries left: %v", s.m)
+	}
+}
+
+// Admin actions that bind to the session itself must read the same cookie the login set, prefix included.
+func TestRegistrationModeWithHostPrefixedSession(t *testing.T) {
+	s := newServer(t)
+	s.addUser("alice") // the first account is the administrator
+	c := cookieNamed(s.login("alice", testPassword, overHTTPS), "__Host-plandillo_session")
+	if c == nil {
+		t.Fatal("https login set no __Host- cookie")
+	}
+	if rec := s.do("PUT", "/api/admin/registration", jsonBody("mode", "closed"), c, overHTTPS); rec.Code != 204 {
+		t.Fatalf("set registration over https: %d %s", rec.Code, rec.Body)
 	}
 }

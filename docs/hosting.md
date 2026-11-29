@@ -160,8 +160,11 @@ and every profile has its own isolated storage and MCP token. SQLite is the defa
    that hostname, so another service on `planner.example.com:8443` would receive it too. Serve nothing else on the
    hostname except listeners you trust as much as Plandillo. Other hostnames, sibling subdomains included, do not
    receive the cookie.
-2. Put an HTTPS reverse proxy in front of the container and do not publish port `7777` without it. The session cookie
-   is marked `Secure` only over HTTPS (or with `X-Forwarded-Proto: https`), so logging in without a proxy is not safe.
+2. Put an HTTPS reverse proxy in front of the container and do not publish port `7777` without it. Over HTTPS (or with
+   `X-Forwarded-Proto: https`) the session cookie is `__Host-plandillo_session`: `Secure`, host-only and `Path=/`, so
+   another site under the same parent domain cannot set or replace it. Over plain HTTP it is `plandillo_session`
+   without `Secure`, so logging in without a proxy is not safe. Sessions from before the prefix keep working and move to
+   the new name on the next request; a request carrying two values for the session cookie counts as not logged in.
 3. For SQLite, create the private `./data` directory and export the numeric `PLANDILLO_UID` and `PLANDILLO_GID` of its non-root owner as described under [Code Mode worker](#code-mode-worker). For SQLite with Code Mode, run `docker compose -f compose.selfhost.yml up -d --build` with a fresh private data directory mounted at `./data`. The PostgreSQL Compose file also includes the worker. Existing selfhost installations using a standalone binary or container must connect the isolated worker to use Code Mode after upgrading. Ordinary MCP runs in the main server.
 4. Open the site and create the first account: it becomes the administrator. Do this right after the first start, since until then anyone who reaches the server can claim it.
 5. Save the one-time recovery code. In **Settings → Registration**, choose **Invitation only** (the default on installation and upgrade), **Open** or **Closed**. Open signup uses `/register` and requires an available worker when enabling it. It is meant for a group you trust: signup is rate-limited per address, but the places are shared, so one person can take the free ones with several accounts. For a limited pilot, keep **Invitation only**. Closing signup pauses unused invitations until reopening or their original expiry. Existing owners can continue signing in. The pilot supports 50 accounts including the administrator and blocked accounts. The [historical pilot report](selfhost-security.md) describes the previous storage layout.

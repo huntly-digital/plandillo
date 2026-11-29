@@ -24,7 +24,8 @@ import (
 
 const (
 	cookieName = "plandillo_session"
-	cookieAge  = 30 * 24 * 60 * 60 // seconds; matches the auth session TTL
+	hostCookie = "__Host-" + cookieName // over HTTPS: a sibling subdomain cannot set or shadow it
+	cookieAge  = 30 * 24 * 60 * 60      // seconds; matches the auth session TTL
 )
 
 type Options struct {
@@ -170,24 +171,52 @@ func internalError(w http.ResponseWriter, err error) {
 }
 
 // session returns the cookie's user; ok is false when there is no valid session (err is then a real failure).
-func (h *handler) session(r *http.Request) (u auth.User, ok bool, err error) {
+// A valid session sent under the unprefixed name over HTTPS is moved to the __Host- name on w.
+func (h *handler) session(w http.ResponseWriter, r *http.Request) (u auth.User, ok bool, err error) {
 	if h.LocalID != 0 {
 		u, err := h.Auth.ByID(h.LocalID)
 		return u, err == nil, err
 	}
-	c, err := r.Cookie(cookieName)
-	if err != nil {
+	token, migrate, found := sessionToken(r)
+	if !found {
 		return u, false, nil
 	}
-	u, err = h.Auth.UserBySession(c.Value)
+	u, err = h.Auth.UserBySession(token)
 	if errors.Is(err, auth.ErrNotFound) {
 		return u, false, nil
+	}
+	if err == nil && migrate {
+		setCookie(w, r, token, cookieAge)
 	}
 	return u, err == nil, err
 }
 
+// sessionToken reads the session cookie by every value the browser sent, not just the first: a sibling subdomain
+// can add a Domain cookie with the same name, so more than one value means no session. Over HTTPS the __Host- cookie
+// wins; the unprefixed name still counts when it is absent, so sessions from before the prefix keep working, and
+// migrate asks the caller to re-issue the token under the new name and expire the old one.
+func sessionToken(r *http.Request) (token string, migrate, ok bool) {
+	var prefixed, plain []string
+	for _, c := range r.Cookies() {
+		switch c.Name {
+		case hostCookie:
+			prefixed = append(prefixed, c.Value)
+		case cookieName:
+			plain = append(plain, c.Value)
+		}
+	}
+	values := plain
+	if secureRequest(r) && len(prefixed) > 0 {
+		values = prefixed
+	}
+	if len(values) != 1 {
+		return "", false, false
+	}
+	return values[0], secureRequest(r) && len(plain) > 0, true
+}
+
 func (h *handler) me(w http.ResponseWriter, r *http.Request) {
-	u, ok, err := h.session(r)
+	u, ok, err := h.session(w, r)
 	if err != nil {
 		internalError(w, err)
 		return
@@ -298,7 +327,7 @@ func matchesWorkspace(w http.ResponseWriter, r *http.Request, u auth.User) bool 
 // authed runs next for a request with a valid session.
 func (h *handler) authed(next func(http.ResponseWriter, *http.Request, auth.User)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		u, ok, err := h.session(r)
+		u, ok, err := h.session(w, r)
 		if err != nil {
 			internalError(w, err)
 			return
@@ -553,9 +582,9 @@ func (h *handler) deleteUser(w http.ResponseWriter, r *http.Request, u auth.User
 func (h *handler) logout(w http.ResponseWriter, r *http.Request) {
 	h.access.Lock()
 	defer h.access.Unlock()
-	if c, err := r.Cookie(cookieName); err == nil {
+	if token, _, ok := sessionToken(r); ok {
 		if r.Header.Get("X-Plandillo-User") != "" {
-			u, ok, err := h.session(r)
+			u, ok, err := h.session(w, r)
 			if err != nil {
 				internalError(w, err)
 				return
@@ -564,19 +593,29 @@ func (h *handler) logout(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		if err := h.Auth.DeleteSession(c.Value); err != nil {
+		if err := h.Auth.DeleteSession(token); err != nil {
 			internalError(w, err)
 			return
 		}
-		h.streams.end(auth.TokenHash(c.Value))
+		h.streams.end(auth.TokenHash(token))
 	}
 	setCookie(w, r, "", -1)
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// setCookie writes the session cookie: __Host- over HTTPS (also expiring the unprefixed one), plain over HTTP,
+// where browsers reject the prefix without Secure.
 func setCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: value, Path: "/", MaxAge: maxAge, HttpOnly: true,
-		SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"})
+	c := &http.Cookie{Name: cookieName, Value: value, Path: "/", MaxAge: maxAge, HttpOnly: true, SameSite: http.SameSiteLaxMode}
+	if secureRequest(r) {
+		http.SetCookie(w, &http.Cookie{Name: cookieName, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: true})
+		c.Name, c.Secure = hostCookie, true
+	}
+	http.SetCookie(w, c)
+}
+
+func secureRequest(r *http.Request) bool {
+	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
 }
 
 // api hands any other /api/* request to the session user's own router. The request ends when the session does
@@ -590,16 +629,16 @@ func (h *handler) forwardAPI(w http.ResponseWriter, r *http.Request, ref string,
 		return
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
-	c, err := r.Cookie(cookieName)
-	if err != nil {
+	token, migrate, ok := sessionToken(r)
+	if !ok {
 		writeError(w, 401, "unauthorized", "not logged in")
 		return
 	}
 	// Tracked before the session check, so a session that ends right after the check still ends this request.
-	ctx, done := h.streams.track(r.Context(), auth.TokenHash(c.Value))
+	ctx, done := h.streams.track(r.Context(), auth.TokenHash(token))
 	defer done()
 	h.access.RLock()
-	u, expires, err := h.Auth.Session(c.Value)
+	u, expires, err := h.Auth.Session(token)
 	if err == nil {
 		var release func()
 		ctx, release = h.streams.track(ctx, ownerKey(u.ID))
@@ -613,6 +652,9 @@ func (h *handler) forwardAPI(w http.ResponseWriter, r *http.Request, ref string,
 	if err != nil {
 		internalError(w, err)
 		return
+	}
+	if migrate {
+		setCookie(w, r, token, cookieAge)
 	}
 	if !matchesWorkspace(w, r, u) {
 		return

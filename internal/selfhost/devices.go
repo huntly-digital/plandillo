@@ -9,8 +9,8 @@ import (
 
 func (h *handler) securityRoutes(r *chi.Mux) {
 	r.Get("/api/auth/sessions", h.authed(func(w http.ResponseWriter, r *http.Request, u auth.User) {
-		c, _ := r.Cookie(cookieName)
-		list, err := h.Auth.Devices(r.Context(), u.ID, c.Value)
+		token, _, _ := sessionToken(r)
+		list, err := h.Auth.Devices(r.Context(), u.ID, token)
 		if err != nil {
 			credentialError(w, err)
 			return
@@ -24,8 +24,8 @@ func (h *handler) securityRoutes(r *chi.Mux) {
 			return
 		}
 		h.streams.end(hash)
-		c, _ := r.Cookie(cookieName)
-		if hash == auth.TokenHash(c.Value) {
+		token, _, _ := sessionToken(r)
+		if hash == auth.TokenHash(token) {
 			setCookie(w, r, "", -1)
 		}
 		w.WriteHeader(204)

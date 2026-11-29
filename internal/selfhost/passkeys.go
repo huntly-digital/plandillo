@@ -208,8 +208,8 @@ func (h *handler) beginPasskeyRegistration(w http.ResponseWriter, r *http.Reques
 				internalError(w, err)
 				return
 			}
-			c, _ := r.Cookie(cookieName) // authed verified this cookie
-			h.flows.begin(w, r, passkeyRequest{site: site, session: session, owner: owner, binding: auth.TokenHash(c.Value), name: in.Name}, options)
+			token, _, _ := sessionToken(r) // authed verified this cookie
+			h.flows.begin(w, r, passkeyRequest{site: site, session: session, owner: owner, binding: auth.TokenHash(token), name: in.Name}, options)
 		})
 	})(w, r)
 }
@@ -221,8 +221,8 @@ func invalidPasskey(w http.ResponseWriter) {
 func (h *handler) finishPasskeyRegistration(w http.ResponseWriter, r *http.Request, site *webauthn.WebAuthn) {
 	h.authed(func(w http.ResponseWriter, r *http.Request, u auth.User) {
 		flow, ok := h.flows.take(w, r, site)
-		c, _ := r.Cookie(cookieName)
-		if !ok || flow.owner.ID != u.ID || flow.binding != auth.TokenHash(c.Value) {
+		token, _, _ := sessionToken(r)
+		if !ok || flow.owner.ID != u.ID || flow.binding != auth.TokenHash(token) {
 			invalidPasskey(w)
 			return
 		}

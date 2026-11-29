@@ -120,7 +120,7 @@ func (h *handler) confirmed(w http.ResponseWriter, r *http.Request, u auth.User,
 	}
 	h.access.Lock()
 	defer h.access.Unlock()
-	current, ok, err := h.session(r)
+	current, ok, err := h.session(w, r)
 	if err != nil {
 		internalError(w, err)
 		return
@@ -155,12 +155,12 @@ func (h *handler) setRegistration(w http.ResponseWriter, r *http.Request, _ auth
 		writeError(w, 503, "unavailable", "isolated Code Mode runner is unavailable")
 		return
 	}
-	c, err := r.Cookie(cookieName)
-	if err != nil {
+	token, _, ok := sessionToken(r)
+	if !ok {
 		credentialError(w, auth.ErrBadCredentials)
 		return
 	}
-	if err := h.Auth.SetRegistration(r.Context(), c.Value, in.Mode); err != nil {
+	if err := h.Auth.SetRegistration(r.Context(), token, in.Mode); err != nil {
 		credentialError(w, err)
 		return
 	}
