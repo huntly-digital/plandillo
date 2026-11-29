@@ -832,7 +832,7 @@ export const MESSAGES: Record<string, [en: string, uk: string]> = {
   'Создать ссылку': ['Create link', 'Створити посилання'],
   'Новое приглашение не отменяет прежние.': ['A new invite does not cancel earlier ones.', 'Нове запрошення не скасовує попередні.'],
   'Новые пользователи входят только по ссылке-приглашению от администратора.': ['New users join only with an invite link from an administrator.', 'Нові користувачі входять лише за посиланням-запрошенням від адміністратора.'],
-  'Любой, кто знает адрес сервера, может создать аккаунт.': ['Anyone who knows the server address can create an account.', 'Будь-хто, хто знає адресу сервера, може створити акаунт.'],
+  'Любой, кто знает адрес сервера, может создать аккаунт. Места общие: один человек может занять свободные несколькими аккаунтами, поэтому для ограниченной группы оставьте приглашения.': ['Anyone who knows the server address can create an account. Places are shared: one person can take the free ones with several accounts, so keep invitations for a limited group.', 'Будь-хто, хто знає адресу сервера, може створити акаунт. Місця спільні: одна людина може зайняти вільні кількома акаунтами, тому для обмеженої групи залиште запрошення.'],
   'Новые аккаунты не создаются, приглашения не работают.': ['No new accounts can be created and invites do not work.', 'Нові акаунти не створюються, запрошення не працюють.'],
   'Учётные записи': ['Accounts', 'Облікові записи'],
   'Активные': ['Active', 'Активні'],
