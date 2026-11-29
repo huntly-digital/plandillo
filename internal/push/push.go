@@ -156,9 +156,14 @@ func (p *Push) AgentDone(owner, space int64, t store.Task) {
 		var all []target
 		for rows.Next() {
 			var x target
-			if rows.Scan(&x.endpoint, &x.p256dh, &x.auth, &x.origin, &x.lang) == nil {
-				all = append(all, x)
+			if err := rows.Scan(&x.endpoint, &x.p256dh, &x.auth, &x.origin, &x.lang); err != nil {
+				slog.Warn("push: subscription row", "err", err)
+				continue
 			}
+			all = append(all, x)
+		}
+		if err := rows.Err(); err != nil { // the devices read so far are still notified
+			slog.Warn("push: subscriptions cut short", "err", err, "read", len(all))
 		}
 		_ = rows.Close()
 		for _, x := range all {
@@ -200,9 +205,14 @@ func (p *Push) morning(ctx context.Context, today Today) {
 	var all []due
 	for rows.Next() {
 		var d due
-		if rows.Scan(&d.endpoint, &d.p256dh, &d.auth, &d.origin, &d.lang, &d.owner, &d.space, &d.morning, &d.tz, &d.last) == nil {
-			all = append(all, d)
+		if err := rows.Scan(&d.endpoint, &d.p256dh, &d.auth, &d.origin, &d.lang, &d.owner, &d.space, &d.morning, &d.tz, &d.last); err != nil {
+			slog.Warn("push: reminder row", "err", err)
+			continue
 		}
+		all = append(all, d)
+	}
+	if err := rows.Err(); err != nil { // the reminders read so far are still sent
+		slog.Warn("push: reminders cut short", "err", err, "read", len(all))
 	}
 	_ = rows.Close()
 	for _, d := range all {
