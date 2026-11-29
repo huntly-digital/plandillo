@@ -40,12 +40,15 @@ Commands:
   skills [update]        check the Plandillo skills of Claude Code and Codex against this version, or update them;
                          --agent claude-code|codex or --dir DIR installs into a new folder
   hook session-start|stop the SessionStart and Stop hooks for Claude Code and Codex, on every system
+  runner                 run "Run in Codex" launches of the board on this computer until Ctrl+C: starts a
+                         Codex thread in the mapped checkout (runner.json next to the config file)
   version
 
 Output is the tool result as JSON on stdout; errors go to stderr as "code: message".
 Exit codes: 0 ok, 1 tool error, 2 usage, 3 not signed in or not allowed, 4 board unreachable.
 Environment: PLANDILLO_URL, PLANDILLO_TOKEN (workspace token, overrides the saved sign-in),
-PLANDILLO_AGENT (name in task history), PLANDILLO_CLI_CONFIG (config file path).
+PLANDILLO_AGENT (name in task history), PLANDILLO_CLI_CONFIG (config file path),
+PLANDILLO_RUNNER_CONFIG (runner.json path), PLANDILLO_RUNNER_TOKEN (runner token, overrides runner.json).
 `
 
 type app struct {
@@ -111,6 +114,8 @@ func (a *app) run(ctx context.Context, cmd string, args []string) error {
 		return a.skills(args)
 	case "hook":
 		return a.hook(args)
+	case "runner":
+		return a.runner(ctx, args)
 	}
 	return a.call(ctx, cmd, args)
 }

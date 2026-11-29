@@ -1,6 +1,6 @@
 ---
 name: plandillo-setup
-description: Use when installing Plandillo skills or a client plugin, connecting a workspace to Claude Code, Claude Desktop or Codex, setting up optional hooks, or diagnosing missing tools and connection errors.
+description: Use when installing Plandillo skills or a client plugin, connecting a workspace to Claude Code, Claude Desktop or Codex, setting up optional hooks or the Codex runner, or diagnosing missing tools and connection errors.
 ---
 
 # Connect an agent to Plandillo
@@ -54,6 +54,27 @@ Keep the skills in step with the CLI: `plandillo-cli skills` reports skill files
 
 The sign-in is saved in the user's config directory (`plandillo/cli.json`, readable only by the user) and sent only to the board it belongs to. For a second board, point `PLANDILLO_CLI_CONFIG` at another file. If MCP is also connected, the agent uses MCP; keep the CLI for shells without it. Commands and exit codes are in `plandillo-reference`.
 
+## Run Codex from the board
+
+**Run in Codex** on a task (shown when the project has a repository in **Project settings → General**) queues it; `plandillo-cli runner` on the owner's computer claims it, starts a Codex thread in the local checkout and sends the task as the first message. It works from a phone too: the phone only queues. The runner asks the board for work; the board never connects to the computer.
+
+1. Install `plandillo-cli` (above) and the Codex CLI on the computer, sign Codex in, and connect this board to Codex over MCP so the thread can read the task.
+2. In **Integrations → Run in Codex from your computer**, create the runner token. It is shown once, only its digest is stored, and it can only claim and report launches of this workspace: no MCP, no other API. **Replace** or **Revoke** stops the old one at once.
+3. Save `runner.json` next to `cli.json` (macOS `~/Library/Application Support/plandillo/`, Linux `~/.config/plandillo/`, Windows `%AppData%\plandillo\`; `PLANDILLO_RUNNER_CONFIG` sets another path), readable only by the user:
+
+```json
+{
+  "url": "https://plans.example.com",
+  "token": "plr_…",
+  "repos": { "https://github.com/owner/name": "/Users/me/code/name" }
+}
+```
+
+`repos` maps the repository exactly as the project shows it (`owner/name` means `https://github.com/owner/name`) to the absolute path of its checkout; the runner claims only these. Optional: `name` (shown on the card; default the host name), `codex` (the executable; default `codex`), `approval_policy` (default `never`: nobody is there to approve) and `sandbox` (default `workspace-write`). `url` defaults to the CLI's board; `PLANDILLO_RUNNER_TOKEN` overrides `token`.
+4. Run `plandillo-cli runner` and keep it running (a terminal, or launchd/systemd). Ctrl+C or SIGTERM stops it; launches it was running are reported as failed.
+
+The card shows the state: queued, claimed, running, done (Codex finished its first turn) or failed with the reason; **Cancel** works while queued. A launch no runner claims within 15 minutes expires, and one whose runner stops reporting for 2 minutes fails; a repeated click while a launch is open does not start a second thread. **Open chat** opens `codex://threads/<id>` in the Codex app on that computer. The runner starts `codex app-server` per launch and uses its documented `initialize`, `thread/start` (`cwd`, `approvalPolicy`, `sandbox`) and `turn/start` methods.
+
 ## Diagnose a connection
 
 | Observation | Next check |
@@ -67,6 +88,8 @@ The sign-in is saved in the user's config directory (`plandillo/cli.json`, reada
 | A specific tool is missing or returns `tool_disabled` | Check its switch in Integrations. Fresh installations disable `delete_tasks`. |
 | Code Mode returns `unavailable` | In selfhost, the operator checks the isolated worker. Ordinary MCP uses its own endpoint and the same workspace policy. |
 | `plandillo-cli` exits with 3 | Run `plandillo-cli status`. Sign in again with `login`; a browser sign-in expires when the owner revokes it in **Connected apps**, a workspace token when it is rotated. `forbidden:` means read-only access or a switched-off tool. |
+| A launch stays queued or expires | Check that `plandillo-cli runner` is running (Integrations shows when it last asked) and that `repos` in `runner.json` names the repository exactly as the project does. Exit 3 from the runner means the token was replaced or revoked. |
+| A launch fails at once | The card shows Codex's message. Check that `codex` runs in that checkout and is signed in, or set `codex` in `runner.json` to its full path. |
 | `plandillo-cli` exits with 4 | Check the address in `status` (`--url`, `PLANDILLO_URL` or the saved sign-in) and that the board is running. |
 | The cause is unclear | Run **Check connection** in Integrations. It checks the server, MCP protocol, token, allowed hosts and database. Compare with the client's error and the call log. |
 
