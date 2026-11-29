@@ -29,7 +29,8 @@ func TestRegistrationCapacityAndConcurrency(t *testing.T) {
 	if second != nil || !errors.Is(first, ErrInvalidInvite) {
 		t.Fatalf("double signup: %v, %v", first, second)
 	}
-	if err = d.SetRegistration(ctx, "open"); err != nil {
+	session, _ := d.NewSession(admin.ID)
+	if err = d.SetRegistration(ctx, session, "open"); err != nil {
 		t.Fatal(err)
 	}
 	for i := 2; i < PilotCapacity-1; i++ {
@@ -52,8 +53,8 @@ func TestRegistrationCapacityAndConcurrency(t *testing.T) {
 func TestClosedPolicyWinsAgainstQueuedRegistration(t *testing.T) {
 	d := openTest(t)
 	ctx := context.Background()
-	newInviter(t, d)
-	if err := d.SetRegistration(ctx, "open"); err != nil {
+	session, _ := d.NewSession(newInviter(t, d).ID)
+	if err := d.SetRegistration(ctx, session, "open"); err != nil {
 		t.Fatal(err)
 	}
 	tx, err := d.db.BeginTx(ctx, nil)
@@ -114,5 +115,36 @@ func TestSessionCapReturnsEvictedSession(t *testing.T) {
 	var n int
 	if err = d.db.QueryRow("SELECT count(*) FROM sessions WHERE user_id=?", u.ID).Scan(&n); err != nil || n != maxSessionsPerUser {
 		t.Fatalf("sessions=%d %v", n, err)
+	}
+}
+
+// The registration mode changes only for a live session of an active administrator.
+func TestSetRegistrationNeedsLiveAdminSession(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	admin := newInviter(t, d)
+	member, err := mkUser(d, "member", "member-password-1", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ended, _ := d.NewSession(admin.ID)
+	if err := d.DeleteSession(ended); err != nil {
+		t.Fatal(err)
+	}
+	others, _ := d.NewSession(member.ID)
+	for name, session := range map[string]string{"ended admin session": ended, "member session": others, "no session": ""} {
+		if err := d.SetRegistration(ctx, session, "open"); !errors.Is(err, ErrBadCredentials) {
+			t.Errorf("%s: %v, want ErrBadCredentials", name, err)
+		}
+	}
+	if mode, err := d.Registration(ctx); err != nil || mode != "invite" {
+		t.Fatalf("mode changed without a live admin session: %q %v", mode, err)
+	}
+	live, _ := d.NewSession(admin.ID)
+	if err := d.SetRegistration(ctx, live, "closed"); err != nil {
+		t.Fatal(err)
+	}
+	if mode, _ := d.Registration(ctx); mode != "closed" {
+		t.Fatalf("mode = %q, want closed", mode)
 	}
 }

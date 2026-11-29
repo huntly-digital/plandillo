@@ -114,7 +114,7 @@ func Handler(o Options) http.Handler {
 		r.Post("/api/auth/recover", smallCredentials(h.limitSignup("recover", h.recoverAccount)))
 		r.Post("/api/auth/recovery-code", smallCredentials(h.authed(h.issueRecovery)))
 		r.Delete("/api/auth/account", smallCredentials(h.authed(h.deleteUser)))
-		r.Put("/api/admin/registration", h.admin(h.setRegistration))
+		r.Put("/api/admin/registration", smallCredentials(h.admin(h.setRegistration))) // body read is bounded before the admin check
 		r.Put("/api/admin/users/{id}/blocked", h.exclusive(h.admin(h.setBlocked)))
 		r.Get("/api/auth/passkeys", h.authed(h.listPasskeys))
 		r.Delete("/api/auth/passkeys/{id}", smallCredentials(h.authed(h.revokePasskey)))

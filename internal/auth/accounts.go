@@ -34,21 +34,26 @@ func (d *DB) Registration(ctx context.Context) (string, error) {
 }
 
 // SetRegistration serializes mode changes with signup and invite consumption.
-func (d *DB) SetRegistration(ctx context.Context, mode string) error {
+// SetRegistration changes the mode only while session belongs to an active administrator: the check and the
+// write are one statement, so a session ended or an admin demoted mid-request changes nothing.
+func (d *DB) SetRegistration(ctx context.Context, session, mode string) error {
 	switch mode {
 	case "open", "invite", "closed":
 	default:
 		return ValidationError("unknown registration mode")
 	}
-	tx, err := d.db.BeginTx(ctx, nil)
+	res, err := d.db.ExecContext(ctx, d.db.SQL(`UPDATE registration SET mode=? WHERE id=1 AND EXISTS (SELECT 1 FROM sessions s
+		JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.is_active=1 AND u.is_admin=1)`),
+		mode, TokenHash(session), d.now().Unix())
 	if err != nil {
 		return err
 	}
-	defer rollback(tx)
-	if _, err = tx.Exec("UPDATE registration SET mode=? WHERE id=1", mode); err != nil {
+	if n, err := res.RowsAffected(); err != nil {
 		return err
+	} else if n == 0 {
+		return ErrBadCredentials
 	}
-	return tx.Commit()
+	return nil
 }
 
 // Register claims a slot and, if supplied, consumes the invitation in the same transaction.

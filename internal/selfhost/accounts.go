@@ -155,7 +155,12 @@ func (h *handler) setRegistration(w http.ResponseWriter, r *http.Request, _ auth
 		writeError(w, 503, "unavailable", "isolated Code Mode runner is unavailable")
 		return
 	}
-	if err := h.Auth.SetRegistration(r.Context(), in.Mode); err != nil {
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		credentialError(w, auth.ErrBadCredentials)
+		return
+	}
+	if err := h.Auth.SetRegistration(r.Context(), c.Value, in.Mode); err != nil {
 		credentialError(w, err)
 		return
 	}

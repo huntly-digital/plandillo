@@ -27,7 +27,8 @@ func TestPilot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = s.db.SetRegistration(ctx, "open"); err != nil {
+	session, _ := s.db.NewSession(admin.ID)
+	if err = s.db.SetRegistration(ctx, session, "open"); err != nil {
 		t.Fatal(err)
 	}
 	users := []auth.User{admin}
