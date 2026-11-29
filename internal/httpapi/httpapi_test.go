@@ -184,7 +184,7 @@ func TestProjectRepoOverREST(t *testing.T) {
 		Repo string
 	}
 	res := do(t, "POST", e.srv.URL+"/api/projects", `{"name":"Code","repo":"acme/app"}`, nil)
-	if json.NewDecoder(res.Body).Decode(&p); res.StatusCode != 201 || p.Repo != "https://github.com/acme/app" {
+	if err := json.NewDecoder(res.Body).Decode(&p); err != nil || res.StatusCode != 201 || p.Repo != "https://github.com/acme/app" {
 		t.Fatalf("create: %d %+v", res.StatusCode, p)
 	}
 	url := e.srv.URL + "/api/projects/" + id(p.ID)

@@ -19,14 +19,16 @@ func TestTaskImagesREST(t *testing.T) {
 		t.Fatalf("create task: %d", res.StatusCode)
 	}
 	var shot bytes.Buffer
-	png.Encode(&shot, image.NewRGBA(image.Rect(0, 0, 2, 2)))
+	if err := png.Encode(&shot, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
 	body := `{"data":"` + base64.StdEncoding.EncodeToString(shot.Bytes()) + `"}`
 	res := do(t, "POST", e.srv.URL+"/api/tasks/PRJ-01/images", body, nil)
 	var m struct {
 		ID         int64
 		Type, Hash string
 	}
-	if json.NewDecoder(res.Body).Decode(&m); res.StatusCode != 201 || m.Type != "image/png" || m.Hash == "" {
+	if err := json.NewDecoder(res.Body).Decode(&m); err != nil || res.StatusCode != 201 || m.Type != "image/png" || m.Hash == "" {
 		t.Fatalf("upload: %d %+v", res.StatusCode, m)
 	}
 	if res := do(t, "POST", e.srv.URL+"/api/tasks/PRJ-01/images", `{"data":"PGh0bWw+"}`, nil); res.StatusCode != 400 {

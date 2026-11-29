@@ -15,11 +15,13 @@ func TestOldDatabaseGetsTaskImages(t *testing.T) {
 	if _, err = s.db.Exec("DROP TABLE task_images; DELETE FROM plandillo_migrations WHERE id=4"); err != nil {
 		t.Fatal(err)
 	}
-	s.Close()
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if s, err = Open(path); err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	err = s.WithTx(t.Context(), func(tx *Tx) error {
 		if _, err := tx.tx.Exec(`INSERT INTO projects(workspace_id,id,slug,key,name,position) VALUES (:workspace,1,'old','QA','Old',1);
 INSERT INTO statuses(workspace_id,id,project_id,key,name,color,category,position) VALUES (:workspace,1,1,'todo','Todo','blue','todo',1);

@@ -277,7 +277,7 @@ func TestProjectRepoOverMCP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { _ = st.Close() })
 	call := caller(t, Handler(service.New(st, events.NewBus(), time.UTC), time.UTC))
 	if out := call("create_project", `{"name":"Code","key":"CD","repo":"acme/app"}`); !strings.Contains(out, `"repo":"https://github.com/acme/app"`) {
 		t.Fatalf("create_project: %s", out)

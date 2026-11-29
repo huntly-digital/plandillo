@@ -30,7 +30,9 @@ func TestProjectRepoMigration(t *testing.T) {
 	if err == nil {
 		_, err = s.db.Exec("DELETE FROM plandillo_migrations WHERE id=5")
 	}
-	s.Close()
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +40,7 @@ func TestProjectRepoMigration(t *testing.T) {
 	if s, err = open(); err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	var p Project
 	err = s.WithTx(t.Context(), func(tx *Tx) error {
 		if p, err = tx.GetProjectBySlug("old"); err != nil {

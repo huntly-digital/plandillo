@@ -28,7 +28,7 @@ func (t *Tx) TaskImages(taskID int64, limit, offset int) ([]TaskImage, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []TaskImage{}
 	for rows.Next() {
 		var m TaskImage

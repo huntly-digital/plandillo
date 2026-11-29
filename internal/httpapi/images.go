@@ -24,7 +24,9 @@ func (a *api) addTaskImage(r *http.Request) (any, error) {
 	return created{m}, nil
 }
 
-func (a *api) taskImages(r *http.Request) (any, error) { return a.svc.TaskImages(r.Context(), taskRef(r)) }
+func (a *api) taskImages(r *http.Request) (any, error) {
+	return a.svc.TaskImages(r.Context(), taskRef(r))
+}
 
 type imageBytes store.TaskImage
 
@@ -46,5 +48,5 @@ func writeImage(w http.ResponseWriter, r *http.Request, m imageBytes) {
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Type", m.ContentType)
-	w.Write(m.Data)
+	_, _ = w.Write(m.Data) // headers are sent; nothing left to report to
 }

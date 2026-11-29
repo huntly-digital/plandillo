@@ -22,7 +22,7 @@ func TestReadOnlyAgentReadsTaskImage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { st.Close() })
+	t.Cleanup(func() { _ = st.Close() })
 	ctx := context.Background()
 	svc := service.New(st, events.NewBus(), time.UTC)
 	if _, err := svc.CreateProject(ctx, service.ActorDenis, service.ProjectInput{Name: "p", Key: "PP", Slug: "p"}); err != nil {
