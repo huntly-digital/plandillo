@@ -156,7 +156,10 @@ and every profile has its own isolated storage and MCP token. SQLite is the defa
 `local` mode (the default) works as before.
 
 1. In `.env`, set `PLANDILLO_MODE=selfhost` and put your real domain in `PLANDILLO_ALLOWED_HOSTS` (for example
-   `planner.example.com`).
+   `planner.example.com`). Give Plandillo a hostname of its own: browsers send the session cookie to every port of
+   that hostname, so another service on `planner.example.com:8443` would receive it too. Serve nothing else on the
+   hostname except listeners you trust as much as Plandillo. Other hostnames, sibling subdomains included, do not
+   receive the cookie.
 2. Put an HTTPS reverse proxy in front of the container and do not publish port `7777` without it. The session cookie
    is marked `Secure` only over HTTPS (or with `X-Forwarded-Proto: https`), so logging in without a proxy is not safe.
 3. For SQLite, create the private `./data` directory and export the numeric `PLANDILLO_UID` and `PLANDILLO_GID` of its non-root owner as described under [Code Mode worker](#code-mode-worker). For SQLite with Code Mode, run `docker compose -f compose.selfhost.yml up -d --build` with a fresh private data directory mounted at `./data`. The PostgreSQL Compose file also includes the worker. Existing selfhost installations using a standalone binary or container must connect the isolated worker to use Code Mode after upgrading. Ordinary MCP runs in the main server.
