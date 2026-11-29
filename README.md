@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="https://plandillo.dev">Website</a> ·
-  <a href="#quick-start">Quick start</a> ·
+  <a href="#install">Install</a> ·
   <a href="docs/agents.md">Agent setup</a> ·
   <a href="docs/hosting.md">Self-hosting</a>
 </p>
@@ -39,7 +39,7 @@
 
 ## How it works
 
-1. **Run it.** One `docker run` command, then open <http://localhost:7777>.
+1. **Run it.** On your computer with one `docker run` command, or on a server for your team. See [Install](#install).
 2. **Connect your agent.** Copy the setup command from **Integrations → Agent setup** for Claude Code or Codex, or add the MCP endpoint to any Streamable HTTP client.
 3. **Hand over the work.** Ask *“Take the next task in my project”*. The agent plans, works, reports issues it finds and closes the task with notes you can read.
 
@@ -54,9 +54,53 @@
   </tr>
 </table>
 
-## Quick start
+## Install
 
-With Docker installed, run these commands from the directory where you want to keep your tasks.
+Choose one of two installations:
+
+| | [Local with Docker](#local-install-with-docker) | [Self-hosted](#self-hosted-install) |
+|---|---|---|
+| For | You, on your own computer | You and your team, on a server |
+| Sign-in | None | Accounts with passwords, private workspaces |
+| Address | `http://localhost:7777` | Your domain over HTTPS |
+| Storage | SQLite in `./data` | SQLite in `./data` or PostgreSQL |
+
+Either way, the last step is the same: connect your agent and check that its first call reaches the board through MCP.
+
+### Install with your agent
+
+Copy this prompt into Claude Code, Codex or another agent that can run commands. The agent asks which installation you want, follows this README and stops at the steps only you can do, such as approving access in the browser.
+
+```text
+Install Plandillo for me and connect yourself to it. Plandillo is a task board
+with an MCP server: https://github.com/huntly-digital/plandillo
+
+1. Read the README, docs/hosting.md and docs/agents.md from that repository
+   before you run anything.
+2. Ask me which installation I want and wait for my answer:
+   - Local with Docker: only me, on this computer, at http://localhost:7777.
+   - Self-hosted: several people on a server behind HTTPS. Ask for the domain.
+3. Install it with the commands from the README section for that option.
+   Keep port 7777 bound to 127.0.0.1 and never publish it without HTTPS.
+4. Hand the browser steps to me:
+   - Local: I open http://localhost:7777 and enter my name.
+   - Self-hosted: I create the first account right away, since it becomes the
+     administrator, and save the recovery code.
+5. Connect yourself with the README section "Connecting agents (MCP)". Tell me
+   when to approve access in the browser. If sign-in does not start, run the
+   login command for your client (codex mcp login plandillo or
+   claude mcp login plandillo).
+6. Check through MCP, not the REST API: call list_projects over your plandillo
+   MCP connection. Integrations -> Agent setup -> "Check the connection" must
+   show your successful call. If the call fails, stop and tell me. Never write
+   to the board through the REST API: entries made there carry my name, not yours.
+7. Report the board address, where the data lives, how to update it and what
+   is left for me to do.
+```
+
+### Local install with Docker
+
+For one person on one computer. There is no sign-in: anyone who can open `localhost:7777` on this machine sees the board. With [Docker](https://docs.docker.com/get-docker/) installed, run these commands in the directory where you want to keep your tasks:
 
 ```sh
 mkdir -p -m 700 data
@@ -65,7 +109,28 @@ docker run -d --name plandillo --user "$(id -u):$(id -g)" --pull=always \
   ghcr.io/huntly-digital/plandillo:main
 ```
 
-Open <http://localhost:7777>, enter your name and create your first project. The default setup stores your board in SQLite under `./data`. The interface is available in English, Russian and Ukrainian. Native binaries and other options are in the [installation guide](docs/hosting.md).
+Open <http://localhost:7777>, enter your name and create your first project. The board is stored in SQLite under `./data`, with a daily backup in `./data/backups`. The interface is available in English, Russian and Ukrainian. Then [connect your agent](#connecting-agents-mcp).
+
+The [installation guide](docs/hosting.md#quick-start) covers updates, native binaries for Linux, macOS and Windows, and Code Mode, which needs `compose.local.yml` from a source checkout.
+
+### Self-hosted install
+
+For a team on a server. Everyone signs in with a username and password and gets private workspaces with their own MCP tokens. You need a server with Docker, a domain for Plandillo alone and an HTTPS reverse proxy such as Caddy or nginx.
+
+```sh
+git clone https://github.com/huntly-digital/plandillo.git && cd plandillo
+mkdir -p -m 700 data
+umask 077
+printf 'PLANDILLO_UID=%s\nPLANDILLO_GID=%s\nPLANDILLO_ALLOWED_HOSTS=planner.example.com\n' "$(id -u)" "$(id -g)" > .env
+docker compose -f compose.selfhost.yml up -d --build
+```
+
+1. Replace `planner.example.com` with your domain. The Compose file runs selfhost mode with SQLite and an isolated Code Mode worker, on `127.0.0.1:7777` only.
+2. Point the HTTPS proxy at `127.0.0.1:7777` and add its address to `PLANDILLO_TRUSTED_PROXIES` in `.env`. Do not open port 7777 to the internet: without HTTPS, passwords and session cookies travel in clear text.
+3. Open your domain and create the first account **right away**. It becomes the administrator, and until then anyone who reaches the server can claim it. Save the one-time recovery code: there is no email reset.
+4. Invite people in **Settings → Registration** (invitation only is the default). Then each person [connects their agent](#connecting-agents-mcp) to their own workspace.
+
+The [self-hosting guide](docs/hosting.md#self-host) covers proxy settings, PostgreSQL, passkeys, backups and restore. The landing at plandillo.dev is deployed on Vercel; see the [Vercel guide](docs/vercel.md).
 
 ## Connecting agents (MCP)
 
@@ -134,10 +199,6 @@ curl -fsSL https://plans.example.com/api/cli/install.sh | PLANDILLO_URL=https://
 - [Using the planner](docs/planner.md) — plan your day, organize a project board, and keep notes and wiki pages alongside tasks.
 - [Installation and hosting](docs/hosting.md) — Docker, native binaries, configuration, updates and troubleshooting.
 - [Agent setup](docs/agents.md) — MCP and Code Mode, skills, plugins and the tool reference.
-
-### Self-host
-
-For a shared installation, each account can own several private workspaces, each with its own MCP token. The [self-hosting guide](docs/hosting.md#self-host) covers invitations, HTTPS, SQLite or PostgreSQL, and backups. The landing at plandillo.dev is deployed on Vercel; see the [Vercel guide](docs/vercel.md).
 
 ## Development
 
