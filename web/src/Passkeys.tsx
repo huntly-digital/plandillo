@@ -103,7 +103,8 @@ export function PasskeySettings() {
     {action && <form className="grid gap-2" onSubmit={e => { e.preventDefault(); if (!change.isPending) change.mutate() }}>
       {action.kind === 'add'
         ? <label className="grid gap-1 text-sm">{tr('Название ключа')}<input className={input} maxLength={64} required value={name} onChange={e => setName(e.target.value)} /></label>
-        : <p className="text-sm">{tr('Отозвать ключ {name}', { name: action.name })}</p>}
+        : <><p className="text-sm">{tr('Отозвать ключ {name}', { name: action.name })}</p>
+          <p className="text-sm text-t2">{tr('Все остальные устройства выйдут из аккаунта: вход по этому ключу мог быть на любом из них.')}</p></>}
       <label className="grid gap-1 text-sm">{tr('Текущий пароль')}<input className={input} type="password" autoComplete="current-password" required maxLength={128} value={password} onChange={e => setPassword(e.target.value)} /></label>
       <div className="flex gap-2"><button className={btnPri} disabled={change.isPending || (action.kind === 'add' && !name.trim())}>{tr('Подтвердить')}</button>
         <button type="button" className={btn} disabled={change.isPending} onClick={() => select(null)}>{tr('Отмена')}</button></div>

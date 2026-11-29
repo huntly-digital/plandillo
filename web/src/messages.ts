@@ -220,6 +220,7 @@ export const MESSAGES: Record<string, [en: string, uk: string]> = {
   'Добавить ключ доступа': ['Add a passkey', 'Додати ключ доступу'],
   'Название ключа': ['Passkey name', 'Назва ключа'],
   'Отозвать ключ {name}': ['Revoke passkey {name}', 'Відкликати ключ {name}'],
+  'Все остальные устройства выйдут из аккаунта: вход по этому ключу мог быть на любом из них.': ['All your other devices will be signed out: any of them may have signed in with this key.', 'Усі інші пристрої вийдуть з акаунта: вхід за цим ключем міг бути на будь-якому з них.'],
   'Подтверждение отменено или время ожидания истекло.': ['Confirmation was cancelled or timed out.', 'Підтвердження скасовано або час очікування минув.'],
   'Этот ключ уже добавлен.': ['This passkey has already been added.', 'Цей ключ уже додано.'],
   'Не удалось использовать ключ доступа на этом устройстве.': ['Could not use the passkey on this device.', 'Не вдалося використати ключ доступу на цьому пристрої.'],

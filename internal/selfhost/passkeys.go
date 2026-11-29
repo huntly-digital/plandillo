@@ -285,7 +285,8 @@ func (h *handler) revokePasskey(w http.ResponseWriter, r *http.Request, u auth.U
 		return
 	}
 	h.confirmed(w, r, u, in.Password, nil, func(auth.PasswordProof) {
-		if err := h.Auth.DeletePasskey(r.Context(), u.ID, chi.URLParam(r, "id")); err != nil {
+		token, ended, err := h.Auth.DeletePasskey(r.Context(), u.ID, chi.URLParam(r, "id"), r.UserAgent())
+		if err != nil {
 			if errors.Is(err, auth.ErrNotFound) {
 				writeError(w, 404, "not_found", "passkey not found")
 			} else {
@@ -293,6 +294,8 @@ func (h *handler) revokePasskey(w http.ResponseWriter, r *http.Request, u auth.U
 			}
 			return
 		}
+		h.streams.end(ended...) // the browser reconnects with the new cookie
+		setCookie(w, r, token, cookieAge)
 		w.WriteHeader(204)
 	})
 }

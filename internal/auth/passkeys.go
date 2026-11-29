@@ -154,9 +154,30 @@ func (d *DB) UpdatePasskey(ctx context.Context, owner int64, key *webauthn.Crede
 }
 
 // DeletePasskey revokes one credential belonging to the authenticated owner.
-func (d *DB) DeletePasskey(ctx context.Context, owner int64, id string) error {
-	res, err := d.db.ExecContext(ctx, d.db.SQL("DELETE FROM passkeys WHERE user_id=? AND credential_id=?"), owner, id)
-	return requirePasskey(res, err)
+// DeletePasskey removes the key and, as ReplacePassword does, ends every session of the account in the same
+// transaction: a session signed in with a lost key must not outlive it. It starts a new session for the browser
+// that removed the key and returns its token and the ended token hashes.
+func (d *DB) DeletePasskey(ctx context.Context, owner int64, id, agent string) (token string, ended []string, err error) {
+	tx, err := d.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", nil, err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec("DELETE FROM passkeys WHERE user_id=? AND credential_id=?", owner, id)
+	if err = requirePasskey(res, err); err != nil {
+		return "", nil, err
+	}
+	rows, err := tx.Query(`DELETE FROM sessions WHERE user_id = ? RETURNING token_hash`, owner)
+	if err != nil {
+		return "", nil, err
+	}
+	if ended, err = sessionHashes(rows); err != nil {
+		return "", nil, err
+	}
+	if token, err = d.insertSession(tx, owner, agent); err != nil {
+		return "", nil, err
+	}
+	return token, ended, tx.Commit()
 }
 
 func requirePasskey(res sql.Result, err error) error {
