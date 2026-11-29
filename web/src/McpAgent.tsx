@@ -1,4 +1,6 @@
 import { type ReactNode, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { agentName as actorLabel, api, fmtStamp } from './api'
 import { CodexRunner } from './codex'
 import { Icon } from './icons'
 import { tr } from './i18n'
@@ -39,6 +41,11 @@ const METHODS = {
   mcp: 'Только MCP',
 } as const
 type Method = keyof typeof METHODS
+// The call log's actor for each client, as service.AgentActor names it; "" (another client) matches its agent name.
+const ACTORS: Record<Client, string> = { 'Claude Code': 'claude', Codex: 'codex', 'Claude Desktop': 'claude', [TERMINAL]: 'plandillo-cli', 'Другой клиент': '' }
+// The same commands run in PowerShell.
+const LOGIN: Partial<Record<Client, string>> = { 'Claude Code': 'claude mcp login plandillo', Codex: 'codex mcp login plandillo', [TERMINAL]: 'plandillo-cli login' }
+const AGENT_CHECK = 'Перед работой вызови list_projects через своё подключение MCP plandillo. Если вызов не прошёл, не записывай результаты в доску другим способом, например через REST API, и попроси меня выполнить вход.'
 const repo = 'huntly-digital/plandillo'
 const local = 'http://localhost:7777/mcp' // the plugin's default board, skills/.mcp.json
 
@@ -91,6 +98,11 @@ export function McpAgent() {
   const command = installCommand(client, active, address, windows)
   const path = client === 'Codex' ? '~/.agents/skills/<name>/SKILL.md' : '~/.claude/skills/<name>/SKILL.md'
   const hookPath = client === 'Codex' ? '~/.codex/hooks.json' : '.claude/settings.json'
+  const calls = useQuery({ queryKey: ['mcp-calls', 'all'], queryFn: () => api.mcpCalls('all') })
+  const want = client === 'Другой клиент' ? agentName.trim().toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join('-') : ACTORS[client]
+  // shortcut: only the newest 50 calls are searched; a client buried under 50 newer calls shows as not called yet.
+  const lastOk = calls.data?.find((c) => c.status === 'ok' && (!want || c.actor === want))
+  const login = LOGIN[client]
 
   const [copied, setCopied] = useState('')
   const [error, setError] = useState('')
@@ -123,7 +135,16 @@ export function McpAgent() {
     : client === 'Другой клиент' ? tr('Вставьте адрес в настройки клиента, выберите Streamable HTTP и подтвердите вход через браузер.')
     : tr(instructions[active], { url: local, board: endpoint })
   const copyLabel = client === 'Claude Desktop' ? tr('Скопировать конфиг') : client === 'Другой клиент' ? tr('Копировать адрес') : tr('Скопировать команду')
-  const stepTitle = cli || terminal ? tr('Выполните в терминале') : client === 'Claude Desktop' ? tr('Добавьте конфиг в Claude Desktop') : tr('Вставьте адрес в клиент')
+  const block = (text: string, label: string) => (
+    <div className="relative min-w-0 rounded-lg border border-ln bg-sf2">
+      <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] py-2.5 pr-12 pl-3 font-mono text-xs leading-relaxed" dir="ltr">{text}</pre>
+      <button type="button" className={COPY} aria-label={label} title={label} onClick={() => copy(text, () => text)}>
+        <Icon name={copied === text ? 'check' : 'doc'} size={14} />
+      </button>
+      <span className="sr-only" aria-live="polite">{copied === text ? tr('Скопировано') : ''}</span>
+    </div>
+  )
+  const stepTitle =cli || terminal ? tr('Выполните в терминале') : client === 'Claude Desktop' ? tr('Добавьте конфиг в Claude Desktop') : tr('Вставьте адрес в клиент')
   return (
     <section className={PANEL} aria-labelledby="agent-install-title">
       <h2 id="agent-install-title" className="px-4 pt-3.5 pb-1 text-[15px] font-semibold">{tr('Подключить агента')}</h2>
@@ -140,19 +161,21 @@ export function McpAgent() {
           </label>}
         </Step>
         <Step n={2} title={stepTitle}>
-          <div className="relative min-w-0 rounded-lg border border-ln bg-sf2">
-            <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] py-2.5 pr-12 pl-3 font-mono text-xs leading-relaxed" dir="ltr">{command}</pre>
-            <button type="button" className={COPY} aria-label={copyLabel} title={copyLabel} onClick={() => copy(command, () => command)}>
-              <Icon name={copied === command ? 'check' : 'doc'} size={14} />
-            </button>
-            <span className="sr-only" aria-live="polite">{copied === command ? tr('Скопировано') : ''}</span>
-          </div>
+          {block(command, copyLabel)}
           <p className="break-words text-[13px] leading-snug text-t2">{help}</p>
           {error && <p role="alert" className="text-sm text-rd">{error}</p>}
         </Step>
         {active !== 'skills' && <Step n={3} title={tr('Проверьте подключение')}>
           <p className="text-[13px] text-t2">{terminal ? tr('Выполните plandillo-cli status: появятся доска, способ входа и доступные инструменты. Вызовы попадут в журнал вызовов.')
             : tr('Попросите агента показать проекты этого пространства. Вызов появится в журнале вызовов.')}</p>
+          {lastOk ? <p className="flex items-center gap-1.5 text-[13px] text-dnt"><Icon name="check" size={14} />
+            {tr('Есть успешный вызов от {client}: {tool}, {when}.', { client: actorLabel(lastOk.actor), tool: lastOk.tool, when: fmtStamp(lastOk.at) })}</p>
+            : calls.data && <>
+              <p className="text-[13px] text-t2">{tr('От этого клиента ещё не было успешных вызовов. Пока клиент не вошёл в MCP, агент может записывать через REST API, и записи получат имя владельца.')}</p>
+              {login && <><p className="text-[13px] text-t2">{tr('Выполните вход. Команда работает и в PowerShell:')}</p>{block(login, tr('Скопировать команду'))}</>}
+              <p className="text-[13px] text-t2">{tr('Добавьте агенту проверку перед работой:')}</p>
+              {block(tr(AGENT_CHECK), tr('Скопировать текст'))}
+            </>}
         </Step>}
       </ol>
       <details className="group border-t border-ln px-4 py-2.5 text-[13px]">
