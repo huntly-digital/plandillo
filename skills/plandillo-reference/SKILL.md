@@ -5,7 +5,7 @@ description: Use when choosing a Plandillo MCP tool, a plandillo-cli command or 
 
 # Plandillo tools reference
 
-Every tool below works the same over MCP and through `plandillo-cli` (see **Use the CLI**). Use the schema advertised by the connected server. Tool names below are the names on the wire. Clients may prefix them with the connection name. The workspace selected during OAuth approval, or the workspace that issued a manual token, determines which data you can access. A client label such as `codex` identifies the author in history.
+Every tool below works the same over MCP and through `plandillo-cli` (see **Use the CLI**). Use the schema advertised by the connected server. Tool names below are the names on the wire. Clients may prefix them with the connection name. The workspace selected during OAuth approval, or the workspace that issued a manual token, determines which data you can access. A client label such as `codex` names the author in history; the client declares it and Plandillo does not verify it.
 
 ## Read the right record
 
@@ -31,7 +31,7 @@ Every tool below works the same over MCP and through `plandillo-cli` (see **Use 
 | `update_task` | `id` and changed fields, e.g. `description_md`, `title`, `priority`, `area`, `custom`, `planned_for`, `parent` | Omitted fields stay. An empty date clears the plan date, an empty parent detaches a subtask, and a null custom value clears that field. Read the latest description before replacing it. |
 | `move_tasks` | `ids` array and at least one of `status`, `planned_for`, `project`; `reason` when closing an issue | 1–100 IDs; a repeated ID (code or number) counts once. Returns the count of tasks that actually changed: a task already in the target status, date and project is skipped. Moving across projects gives tasks new codes and moves an epic's children too. Look up the new codes in the destination board. When an agent moves or creates a task in a done-category status, the owner can receive a push notification, so do it only after the checks passed. Moving an open issue (from `report_issue`) to a done-category status needs `reason`: why it is closed, saved as its note. Without it the call fails and nothing moves. |
 | `add_note` | `task_id`, `body_md` | Append a decision or result to the task. Keep changes to the plan in the description. |
-| `report_issue` | `project`, `title`, `observation`, optional `source_task`, `existing_issue`, `kind`, `priority` | Returns the issue ID and whether it was created or evidence was added. Same open title within a project is reused. Kinds are `problem`, `unverified`, `decision`, `blocker`. |
+| `report_issue` | `project`, `title`, `observation`, optional `source_task`, `existing_issue`, `kind`, `priority` | Returns the issue ID and whether it was created or evidence was added. Same open title within a project is reused. Kinds are `problem`, `unverified`, `decision`, `blocker`. The same observation text on one issue counts once, whatever the agent label. |
 | `carry_over` | `from`, `to` as YYYY-MM-DD | Moves **all** open tasks planned for the source date across the workspace. For specific tasks, use `move_tasks` with their IDs. |
 | `delete_tasks` | `ids` array | 1–100 IDs. Moves tasks and their children to trash when the user requests deletion. Off by default. The owner can restore them in the UI. |
 

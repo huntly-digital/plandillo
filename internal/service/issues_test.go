@@ -10,7 +10,7 @@ func TestConcurrentAgentsReportOneIssue(t *testing.T) {
 	for actor, title := range map[string]string{"codex": "Нет ответа", "claude": "НЕТ ОТВЕТА"} {
 		go func() {
 			<-start
-			_, err := s.ReportIssue(ctx, actor, ReportIssueInput{Project: "qa", Title: title, Observation: "503"})
+			_, err := s.ReportIssue(ctx, actor, ReportIssueInput{Project: "qa", Title: title, Observation: "503 seen by " + actor})
 			errors <- err
 		}()
 	}
@@ -38,8 +38,10 @@ func TestIssueReportAndTriage(t *testing.T) {
 	if again, err := s.ReportIssue(ctx, "codex", in); err != nil || again.Recorded {
 		t.Fatalf("retry %+v %v", again, err)
 	}
-	if again, err := s.ReportIssue(ctx, "claude", in); err != nil || !again.Recorded {
-		t.Fatalf("second agent %+v %v", again, err)
+	other := in
+	other.Observation = "Total is off by one on the second page"
+	if again, err := s.ReportIssue(ctx, "claude", other); err != nil || !again.Recorded {
+		t.Fatalf("second observation %+v %v", again, err)
 	}
 	rows, err := s.Attention(ctx)
 	if err != nil || len(rows) != 1 || rows[0].ReportCount != 2 || rows[0].IssueKind != "blocker" {
@@ -74,6 +76,25 @@ func TestIssueReportAndTriage(t *testing.T) {
 	r, err := s.ReportIssue(ctx, "codex", in)
 	if err != nil || !r.Created {
 		t.Fatal(r, err)
+	}
+}
+
+// The agent label is declared by the client, so the same observation under another label is not another report.
+func TestObservationCountsOnceWhateverAgentLabel(t *testing.T) {
+	s := newSvc(t)
+	mustProject(t, s, "qa")
+	in := ReportIssueInput{Project: "qa", Title: "Export fails", Observation: "CSV export returns 500"}
+	for i, label := range []string{"codex", "claude", "gemini"} {
+		if r, err := s.ReportIssue(ctx, label, in); err != nil || r.Recorded != (i == 0) {
+			t.Fatalf("%s: %+v %v", label, r, err)
+		}
+	}
+	in.Observation = "CSV export returns 500 for an empty project too"
+	if r, err := s.ReportIssue(ctx, "codex", in); err != nil || !r.Recorded {
+		t.Fatalf("new observation: %+v %v", r, err)
+	}
+	if rows, err := s.Attention(ctx); err != nil || len(rows) != 1 || rows[0].ReportCount != 2 {
+		t.Fatalf("attention %+v %v", rows, err)
 	}
 }
 

@@ -88,7 +88,8 @@ func (s *Service) ReportIssue(ctx context.Context, actor string, in ReportIssueI
 			result.Created = true
 		}
 		result.ID = issue.Code
-		key := sha256.Sum256([]byte(fmt.Sprintf("%d\x00%s\x00%s\x00%s", source.ID, actor, in.Kind, in.Observation)))
+		// The agent label is chosen by the client, so it is not part of the key: one observation counts once per issue.
+		key := sha256.Sum256([]byte(in.Observation))
 		result.Recorded, err = o.tx.RecordIssueReport(issue.ID, fmt.Sprintf("%x", key))
 		if err != nil || !result.Recorded {
 			return err

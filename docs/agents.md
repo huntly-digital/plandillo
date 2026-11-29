@@ -116,5 +116,8 @@ status is given by its key.
 - Read-only mode keeps only the read tools; writes return `forbidden`. A disabled tool is hidden from `tools/list`, and
   calling it by name returns `tool_disabled`.
 - Every call is logged (tool, short arguments, duration, result). The log is kept for 7 days.
+- The agent name shown on notes, history and the call log is the label the client declares (`--agent`, the MCP client
+  name); Plandillo does not verify it. `report_issue` counts an observation once per issue whatever label sends it, so
+  the number of observations is not a count of independent agents.
 - An unknown area on a task creates a project label automatically. `create_tasks` and `update_task` accept values for custom
   fields by name (`custom`).
