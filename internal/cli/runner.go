@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // runnerConfig is runner.json next to cli.json: the runner token and where each repository is checked out.
@@ -83,7 +84,13 @@ func (a *app) loadRunner() (*runnerConfig, string, error) {
 	}
 	cfg.Repos = repos
 	if cfg.Name == "" {
-		cfg.Name, _ = os.Hostname()
+		host, _ := os.Hostname()
+		cfg.Name = strings.TrimSuffix(host, ".local")
+		if r := []rune(cfg.Name); len(r) > maxRunnerName { // the board accepts up to maxRunnerName characters
+			cfg.Name = string(r[:maxRunnerName])
+		}
+	} else if utf8.RuneCountInString(cfg.Name) > maxRunnerName {
+		return nil, "", usageError("%s: name must be up to %d characters", path, maxRunnerName)
 	}
 	if cfg.Codex == "" {
 		cfg.Codex = "codex"
@@ -101,6 +108,9 @@ func githubShort(repo string) bool {
 	owner, name, ok := strings.Cut(repo, "/")
 	return ok && owner != "" && name != "" && !strings.Contains(name, "/") && !strings.Contains(repo, ":")
 }
+
+// maxRunnerName matches the board's limit on a runner's name.
+const maxRunnerName = 64
 
 // runner keeps asking the board for launches (the board never connects to this computer) and starts each in Codex.
 func (a *app) runner(ctx context.Context, args []string) error {
@@ -145,8 +155,9 @@ func (a *app) runner(ctx context.Context, args []string) error {
 			if ctx.Err() != nil {
 				break
 			}
+			// Only a network failure or a busy board is worth retrying; a refused request would fail forever.
 			var e *exitError
-			if errors.As(err, &e) && e.code == exitAuth {
+			if !errors.As(err, &e) || e.code != exitNetwork {
 				return err
 			}
 			a.logf("runner: %v; retrying in 5 s", err)
@@ -243,7 +254,7 @@ func (b *runnerBoard) post(ctx context.Context, path string, body, out any) (boo
 	defer func() { _ = res.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	if err != nil {
-		return false, err
+		return false, &exitError{exitNetwork, fmt.Sprintf("network: reading the answer of %s: %v", b.url, err)}
 	}
 	if res.StatusCode == http.StatusNoContent {
 		return false, nil
@@ -254,8 +265,11 @@ func (b *runnerBoard) post(ctx context.Context, path string, body, out any) (boo
 		}
 		_ = json.Unmarshal(data, &e)
 		code := exitTool
-		if res.StatusCode == 401 || res.StatusCode == 403 {
+		switch {
+		case res.StatusCode == 401 || res.StatusCode == 403:
 			code = exitAuth
+		case res.StatusCode >= 500 || res.StatusCode == 429 || res.StatusCode == 408:
+			code = exitNetwork // the board is busy or restarting: worth retrying
 		}
 		return false, &exitError{code, fmt.Sprintf("%s: %s (HTTP %d)", e.Error.Code, e.Error.Message, res.StatusCode)}
 	}

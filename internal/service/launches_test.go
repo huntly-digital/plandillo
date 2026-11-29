@@ -156,6 +156,13 @@ func TestRunnerTokenScope(t *testing.T) {
 		t.Fatalf("no token configured: %v", err)
 	}
 	tok := runnerToken(t, s)
+	// The token is checked before the body, so a caller without one cannot probe the claim's limits.
+	if _, err := s.ClaimLaunch(ctx, "plr_wrong", RunnerClaim{Runner: strings.Repeat("n", 65)}, 0); errCode(err) != "unauthorized" {
+		t.Fatalf("wrong token with an invalid claim: %v", err)
+	}
+	if _, err := s.ClaimLaunch(ctx, tok, RunnerClaim{Runner: strings.Repeat("n", 65)}, 0); errCode(err) != "validation" {
+		t.Fatalf("valid token with an invalid claim: %v", err)
+	}
 	mcpTok, err := s.MCPToken(ctx)
 	if err != nil {
 		t.Fatal(err)

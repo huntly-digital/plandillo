@@ -201,7 +201,7 @@ func TestRunnerReportsFailedTurn(t *testing.T) {
 
 // A runner config without a token or with a missing checkout is a usage error, and a revoked token stops the runner.
 func TestRunnerConfigAndAuth(t *testing.T) {
-	b, checkout, _, _ := runnerBoardWithLaunch(t)
+	b, checkout, _, tok := runnerBoardWithLaunch(t)
 	path := b.env["PLANDILLO_RUNNER_CONFIG"]
 	write := func(cfg map[string]any) {
 		t.Helper()
@@ -232,8 +232,21 @@ func TestRunnerConfigAndAuth(t *testing.T) {
 			t.Fatalf("%v: exit %d %s", cfg, code, errs)
 		}
 	}
+	write(map[string]any{"token": "plr_x", "name": strings.Repeat("n", 65), "repos": map[string]string{"acme/app": checkout}})
+	if code, errs := run(); code != exitUsage || !strings.Contains(errs, "name must be up to 64") {
+		t.Fatalf("long name: exit %d %s", code, errs)
+	}
 	write(map[string]any{"token": "plr_revoked", "repos": map[string]string{"acme/app": checkout}})
 	if code, errs := run(); code != exitAuth || !strings.Contains(errs, "unauthorized") {
 		t.Fatalf("wrong token: exit %d %s", code, errs)
+	}
+	// A request the board refuses (here: more than 100 repositories) stops the runner instead of retrying forever.
+	many := map[string]string{}
+	for i := range 101 {
+		many[fmt.Sprintf("acme/app%d", i)] = checkout
+	}
+	write(map[string]any{"token": tok, "repos": many})
+	if code, errs := run(); code != exitTool || strings.Contains(errs, "retrying") {
+		t.Fatalf("refused claim: exit %d %s", code, errs)
 	}
 }

@@ -272,6 +272,10 @@ func (s *Service) ClaimLaunch(ctx context.Context, token string, in RunnerClaim,
 	if in.Runner == "" {
 		in.Runner = ActorRunner
 	}
+	// The token first: a caller without one learns nothing about what a valid claim looks like.
+	if err := s.read(ctx, func(tx *store.Tx) error { return checkRunner(tx, token) }); err != nil {
+		return nil, err
+	}
 	if utf8.RuneCountInString(in.Runner) > 64 || len(in.Repos) > 100 || len(in.Active) > 100 {
 		return nil, invalid("runner must be up to 64 characters, repos and active up to 100 entries")
 	}
