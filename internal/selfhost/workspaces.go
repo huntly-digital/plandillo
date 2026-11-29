@@ -143,7 +143,7 @@ func (w *Workspaces) open(ctx context.Context, u auth.User, allowCreate bool) (*
 	if err != nil {
 		return nil, err
 	}
-	bus := events.NewBus()
+	bus := events.NewOwnedBus(u.ID)
 	svc := service.New(st, bus, w.loc)
 	if err := w.init(ctx, svc, u.Username); err != nil {
 		return nil, errors.Join(err, st.Close())

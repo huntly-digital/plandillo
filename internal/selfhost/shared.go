@@ -54,7 +54,7 @@ func (w *Workspaces) openSpace(ctx context.Context, sp store.Space) (*Workspace,
 		return ws, nil
 	}
 	st := w.shared.ForOwner(sp.ID, sp.OwnerID)
-	bus := events.NewBus()
+	bus := events.NewOwnedBus(sp.OwnerID)
 	svc := service.New(st, bus, w.loc)
 	if w.push != nil {
 		svc.SetPush(w.push.For(sp.OwnerID, sp.ID))
