@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -31,8 +32,7 @@ const (
 	settingRunnerCreated = "runner_token_created_at"
 	settingRunnerSeen    = "runner_seen_at"
 
-	maxLaunchPrompt = 8 << 10
-	runnerPrefix    = "plr_"
+	runnerPrefix = "plr_"
 )
 
 var (
@@ -88,12 +88,32 @@ func (s *Service) TaskLaunch(ctx context.Context, ref string) (out *store.Launch
 	return
 }
 
-// QueueLaunch asks the runner to start Codex for a task with prompt as the first message. While a launch of the
-// task is open it is returned instead (created false), so a repeated click does not start a second thread.
-func (s *Service) QueueLaunch(ctx context.Context, ref, prompt string) (l store.Launch, created bool, err error) {
-	prompt = strings.TrimSpace(prompt)
-	if prompt == "" || len(prompt) > maxLaunchPrompt || !utf8.ValidString(prompt) {
-		return l, false, invalid("prompt must be 1 to %d bytes of text", maxLaunchPrompt)
+// launchPrompts are the only first messages a launch sends, by interface language. The runner gives them to Codex
+// with approvals off, so nothing a client sends goes in: only the task code the board resolved. Codex reads the task
+// itself through MCP. Keep the meaning in step with codexPrompt in web/src/codex.tsx ("Open in Codex").
+var launchPrompts = map[string]string{
+	"ru": "Возьми в работу задачу %[1]s из Plandillo. Прочитай именно её через Plandillo MCP: get_task с id %[1]s. Работай по skill plandillo и, начиная работу, переведи задачу в активный статус через move_tasks (обычно doing).",
+	"en": "Take Plandillo task %[1]s into work. Read exactly this task through the Plandillo MCP: get_task with id %[1]s. Follow the plandillo skill and, when you start, move the task to the active status with move_tasks (normally doing).",
+	"uk": "Візьми в роботу задачу %[1]s з Plandillo. Прочитай саме її через Plandillo MCP: get_task з id %[1]s. Працюй за skill plandillo і, починаючи роботу, переведи задачу в активний статус через move_tasks (зазвичай doing).",
+}
+
+// LaunchPrompt is the first message of a launch for task code in lang ("" means ru).
+func LaunchPrompt(lang, code string) (string, error) {
+	if lang == "" {
+		lang = "ru"
+	}
+	tmpl, ok := launchPrompts[lang]
+	if !ok {
+		return "", invalid("lang must be one of ru, en, uk")
+	}
+	return fmt.Sprintf(tmpl, code), nil
+}
+
+// QueueLaunch asks the runner to start Codex for a task; the first message is LaunchPrompt in lang. While a launch
+// of the task is open it is returned instead (created false), so a repeated click does not start a second thread.
+func (s *Service) QueueLaunch(ctx context.Context, ref, lang string) (l store.Launch, created bool, err error) {
+	if _, err = LaunchPrompt(lang, ""); err != nil {
+		return l, false, err
 	}
 	err = s.write(ctx, ActorDenis, func(o *op) error {
 		t, err := liveTask(o.tx, ref)
@@ -114,6 +134,10 @@ func (s *Service) QueueLaunch(ctx context.Context, ref, prompt string) (l store.
 		if l, err = o.tx.LatestLaunch(t.ID); err == nil && contains(openLaunch, l.State) {
 			return nil
 		} else if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+		prompt, err := LaunchPrompt(lang, t.Code)
+		if err != nil {
 			return err
 		}
 		l = store.Launch{TaskID: t.ID, Repo: p.Repo, Prompt: prompt, State: "queued", CreatedAt: at, UpdatedAt: at}

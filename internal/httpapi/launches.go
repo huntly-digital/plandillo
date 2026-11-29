@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 
@@ -14,13 +15,20 @@ func (a *api) taskLaunch(r *http.Request) (any, error) {
 }
 
 func (a *api) queueLaunch(r *http.Request) (any, error) {
+	// Only the language of the board's own template: a session must never choose what Codex is told.
 	var in struct {
-		Prompt string `json:"prompt"`
+		Lang   string          `json:"lang"`
+		Prompt json.RawMessage `json:"prompt"`
 	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
+	if r.ContentLength != 0 {
+		if err := decode(r, &in); err != nil {
+			return nil, err
+		}
 	}
-	l, isNew, err := a.svc.QueueLaunch(r.Context(), taskRef(r), in.Prompt)
+	if in.Prompt != nil {
+		return nil, badRequest("prompt is not accepted: the board writes the Codex message itself; send only lang (ru, en or uk)")
+	}
+	l, isNew, err := a.svc.QueueLaunch(r.Context(), taskRef(r), in.Lang)
 	if isNew {
 		return created{l}, err
 	}

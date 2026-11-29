@@ -27,7 +27,8 @@ func TestRunnerTokenRoutesToItsWorkspace(t *testing.T) {
 		if res := s.do("POST", base+"/tasks", `{"project":"APP","title":"fix"}`, c, nil); res.Code != 201 {
 			t.Fatalf("%s task: %d %s", name, res.Code, res.Body)
 		}
-		if res := s.do("POST", base+"/tasks/APP-01/launch", fmt.Sprintf(`{"prompt":"%s task"}`, name), c, nil); res.Code != 201 {
+		lang := map[string]string{"alice": "en", "bob": "uk"}[name]
+		if res := s.do("POST", base+"/tasks/APP-01/launch", fmt.Sprintf(`{"lang":%q}`, lang), c, nil); res.Code != 201 {
 			t.Fatalf("%s launch: %d %s", name, res.Code, res.Body)
 		}
 		res := s.do("POST", base+"/runner-token", "", c, nil)
@@ -39,7 +40,7 @@ func TestRunnerTokenRoutesToItsWorkspace(t *testing.T) {
 	}
 	claim := `{"repos":["https://github.com/acme/app"],"wait":false}`
 	res := s.do("POST", "/api/runner/claim", claim, nil, map[string]string{"Authorization": "Bearer " + token["alice"]})
-	if res.Code != 200 || !strings.Contains(res.Body.String(), `"prompt":"alice task"`) {
+	if res.Code != 200 || !strings.Contains(res.Body.String(), `"prompt":"Take Plandillo task APP-01 into work.`) {
 		t.Fatalf("alice's runner: %d %s", res.Code, res.Body)
 	}
 	if res := s.do("POST", "/api/runner/claim", claim, nil, map[string]string{"Authorization": "Bearer " + token["alice"]}); res.Code != 204 {

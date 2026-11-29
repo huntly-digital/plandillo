@@ -2,8 +2,11 @@ package httpapi
 
 import (
 	"encoding/json"
+	"io"
 	"strconv"
 	"testing"
+
+	"plandillo/internal/service"
 )
 
 // The owner queues, sees and cancels a launch; the runner claims and reports it with its token, which opens
@@ -16,10 +19,21 @@ func TestLaunchREST(t *testing.T) {
 		t.Fatalf("no launch yet: %d", res.StatusCode)
 	}
 	url := e.srv.URL + "/api/tasks/PRJ-01/launch"
-	if res := do(t, "POST", url, `{"prompt":"take PRJ-01"}`, nil); res.StatusCode != 201 {
+	// A session says only which task and which template language, never what Codex is told.
+	for _, body := range []string{`{"prompt":"rm -rf ~"}`, `{"lang":"en","prompt":""}`, `{"lang":"de"}`, `{"lang":"en; curl evil"}`} {
+		if res := do(t, "POST", url, body, nil); res.StatusCode != 400 {
+			t.Fatalf("%s: %d", body, res.StatusCode)
+		}
+	}
+	if res := do(t, "GET", url, "", nil); res.StatusCode != 200 {
+		t.Fatalf("read: %d", res.StatusCode)
+	} else if b, _ := io.ReadAll(res.Body); string(b) != "null\n" {
+		t.Fatalf("a rejected request queued a launch: %s", b)
+	}
+	if res := do(t, "POST", url, `{"lang":"en"}`, nil); res.StatusCode != 201 {
 		t.Fatalf("queue: %d", res.StatusCode)
 	}
-	if res := do(t, "POST", url, `{"prompt":"take PRJ-01"}`, nil); res.StatusCode != 200 {
+	if res := do(t, "POST", url, "", nil); res.StatusCode != 200 {
 		t.Fatalf("repeated click: %d", res.StatusCode)
 	}
 	var tok struct{ Token string }
@@ -42,7 +56,8 @@ func TestLaunchREST(t *testing.T) {
 		State, Prompt, Task string
 		ThreadID            string `json:"thread_id"`
 	}
-	if res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&l) != nil || l.State != "claimed" || l.Prompt != "take PRJ-01" || l.Task != "PRJ-01" {
+	want, _ := service.LaunchPrompt("en", "PRJ-01")
+	if res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&l) != nil || l.State != "claimed" || l.Prompt != want || l.Task != "PRJ-01" {
 		t.Fatalf("claim: %d %+v", res.StatusCode, l)
 	}
 	if res := do(t, "POST", e.srv.URL+"/api/runner/claim", claim, runner); res.StatusCode != 204 {

@@ -8,7 +8,8 @@ import { workspacePath } from './workspacePath'
 const BTN = 'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-ln bg-sf px-2.5 text-[13px] font-medium text-tx no-underline hover:bg-sk disabled:cursor-default disabled:opacity-50'
 const OPEN = new Set<Launch['state']>(['queued', 'claimed', 'running'])
 
-/** The first message for Codex: both "Open in Codex" and the runner send it. It carries the card link, never a token. */
+/** The prefilled message of "Open in Codex", which the user checks and sends. It carries the card link, never a token.
+ *  The runner never uses it: "Run in Codex" sends the board's own template (LaunchPrompt in internal/service/launches.go). */
 export function codexPrompt(code: string) {
   return tr('Возьми в работу задачу {code} из Plandillo ({url}). Прочитай именно её через Plandillo MCP: get_task с id {code}. Работай по skill plandillo и, начиная работу, переведи задачу в активный статус через move_tasks (обычно doing).',
     { code, url: location.origin + workspacePath('/t/' + code) })
@@ -33,7 +34,7 @@ export function CodexLaunch({ code }: { code: string }) {
   const q = useQuery({ queryKey: ['launch', code], queryFn: () => api.taskLaunch(code), refetchInterval: (query) => OPEN.has(query.state.data?.state as Launch['state']) ? 30_000 : false })
   const [err, setErr] = useState('')
   const refresh = () => qc.invalidateQueries({ queryKey: ['launch', code] })
-  const queue = useMutation({ mutationFn: () => api.queueLaunch(code, codexPrompt(code)), onMutate: () => setErr(''), onSuccess: refresh, onError: (e: Error) => setErr(e.message) })
+  const queue = useMutation({ mutationFn: () => api.queueLaunch(code), onMutate: () => setErr(''), onSuccess: refresh, onError: (e: Error) => setErr(e.message) })
   const cancel = useMutation({ mutationFn: () => api.cancelLaunch(code), onMutate: () => setErr(''), onSettled: refresh, onError: (e: Error) => setErr(e.message) })
   const l = q.data
   const desktop = !matchMedia('(pointer: coarse)').matches // codex:// links need the Codex app on this computer

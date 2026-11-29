@@ -450,7 +450,8 @@ export const api = {
   addTaskImage: (ref: string, data: string) => req<TaskImage>('POST', `/api/tasks/${encodeURIComponent(ref)}/images`, { data }),
   taskPages: (ref: string) => req<TaskPage[]>('GET', `/api/tasks/${ref}/pages`),
   taskLaunch: (ref: string) => req<Launch | null>('GET', `/api/tasks/${ref}/launch`),
-  queueLaunch: (ref: string, prompt: string) => req<Launch>('POST', `/api/tasks/${ref}/launch`, { prompt }),
+  // The board writes the Codex message itself from its template; the client only picks the template's language.
+  queueLaunch: (ref: string) => req<Launch>('POST', `/api/tasks/${ref}/launch`, { lang: getLang() }),
   cancelLaunch: (ref: string) => req<Launch>('DELETE', `/api/tasks/${ref}/launch`),
   runnerStatus: () => req<RunnerStatus>('GET', '/api/runner-token'),
   createRunnerToken: () => req<{ token: string }>('POST', '/api/runner-token'),

@@ -85,7 +85,7 @@ func runnerBoardWithLaunch(t *testing.T) (*board, string, store.Launch, string) 
 	if _, err = b.svc.CreateTasks(ctx, service.ActorDenis, []service.NewTask{{Project: p.Key, Title: "fix"}}); err != nil {
 		t.Fatal(err)
 	}
-	l, _, err := b.svc.QueueLaunch(ctx, "APP-01", "Take APP-01 into work")
+	l, _, err := b.svc.QueueLaunch(ctx, "APP-01", "en")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,16 +134,21 @@ func runUntil(t *testing.T, b *board) (store.Launch, string) {
 }
 
 // The runner claims the launch, starts a thread in the mapped checkout with approvals off and a workspace sandbox,
-// sends the prompt as the first message, answers the approval request with an error and reports the thread.
+// sends the board's template prompt as the first message, answers the approval request with an error and reports
+// the thread.
 func TestRunnerStartsCodexThread(t *testing.T) {
 	b, checkout, _, tok := runnerBoardWithLaunch(t)
+	wantPrompt, err := service.LaunchPrompt("en", "APP-01")
+	if err != nil {
+		t.Fatal(err)
+	}
 	log := filepath.Join(t.TempDir(), "codex.log")
 	t.Setenv("PLANDILLO_FAKE_CODEX", log)
 	l, stderr := runUntil(t, b)
 	if l.State != "done" || l.ThreadID != fakeThread || l.Runner != "test-mac" {
 		t.Fatalf("launch: %+v\n%s", l, stderr)
 	}
-	if strings.Contains(stderr, tok) || strings.Contains(stderr, "Take APP-01 into work") {
+	if strings.Contains(stderr, tok) || strings.Contains(stderr, "Take Plandillo task") {
 		t.Fatalf("the runner logged the token or the prompt: %s", stderr)
 	}
 	got, err := os.ReadFile(log)
@@ -178,7 +183,7 @@ func TestRunnerStartsCodexThread(t *testing.T) {
 	if start.Params.Cwd != checkout || start.Params.ApprovalPolicy != "never" || start.Params.Sandbox != "workspace-write" {
 		t.Fatalf("thread/start: %+v", start.Params)
 	}
-	if turn.Params.ThreadID != fakeThread || len(turn.Params.Input) != 1 || turn.Params.Input[0].Type != "text" || turn.Params.Input[0].Text != "Take APP-01 into work" {
+	if turn.Params.ThreadID != fakeThread || len(turn.Params.Input) != 1 || turn.Params.Input[0].Type != "text" || turn.Params.Input[0].Text != wantPrompt {
 		t.Fatalf("turn/start: %+v", turn.Params)
 	}
 }
