@@ -226,6 +226,33 @@ func (h *handler) issueRecovery(w http.ResponseWriter, r *http.Request, u auth.U
 	})
 }
 
+// mcpToken reveals or rotates a workspace's MCP token once the owner confirms the password: the bearer outlives
+// sign-out and password changes, so a stolen browser session alone must not turn into it.
+func (h *handler) mcpToken(rotate bool) func(http.ResponseWriter, *http.Request, auth.User) {
+	return func(w http.ResponseWriter, r *http.Request, u auth.User) {
+		var in struct{ Password string }
+		if !decode(w, r, &in) {
+			return
+		}
+		h.confirmed(w, r, u, in.Password, nil, func(auth.PasswordProof) {
+			ws, err := h.space(r.Context(), u, chi.URLParam(r, "wid"))
+			if err != nil {
+				spaceError(w, err)
+				return
+			}
+			tok, err := ws.Svc.RevealMCPToken(r.Context())
+			if rotate {
+				tok, err = ws.Svc.RotateMCPToken(r.Context())
+			}
+			if err != nil {
+				internalError(w, err)
+				return
+			}
+			writeJSON(w, 200, tok)
+		})
+	}
+}
+
 func (h *handler) recoverAccount(w http.ResponseWriter, r *http.Request) {
 	var in struct{ Username, Code, Password string }
 	if !decode(w, r, &in) {

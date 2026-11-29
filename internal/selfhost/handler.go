@@ -132,6 +132,12 @@ func Handler(o Options) http.Handler {
 			writeError(w, 404, "not_found", "no such endpoint")
 		}))
 		r.Put("/api/auth/password", smallCredentials(h.authed(h.changePassword)))
+		r.Post("/api/mcp/token", smallCredentials(h.authed(h.mcpToken(false))))
+		r.Post("/api/mcp/token/rotate", smallCredentials(h.authed(h.mcpToken(true))))
+		if o.WS.shared != nil {
+			r.Post("/api/workspaces/{wid}/mcp/token", smallCredentials(h.authed(h.mcpToken(false))))
+			r.Post("/api/workspaces/{wid}/mcp/token/rotate", smallCredentials(h.authed(h.mcpToken(true))))
+		}
 		// Registered explicitly so no /api/admin path ever reaches a user's own router.
 		r.Get("/api/admin/users", h.admin(h.listUsers))
 		r.Get("/api/admin/invites", h.admin(h.listInvites))
@@ -664,17 +670,11 @@ func (h *handler) forwardAPI(w http.ResponseWriter, r *http.Request, ref string,
 	h.forwardSpace(w, r.WithContext(ctx), u, ref, path)
 }
 func (h *handler) forwardSpace(w http.ResponseWriter, r *http.Request, u auth.User, ref string, path string) {
-	var ws *Workspace
-	var err error
-	if h.WS.shared != nil {
-		var sp store.Space
-		sp, err = h.WS.shared.SpaceRef(r.Context(), u.ID, ref)
-		if err == nil {
-			ws, err = h.WS.openSpace(r.Context(), sp)
-		}
-	} else {
-		ws, err = h.WS.Open(r.Context(), u)
+	if h.LocalID == 0 && (path == "/api/mcp/token" || path == "/api/mcp/token/rotate") { // only through mcpToken
+		writeError(w, 403, "forbidden", "confirm with your password: POST {\"password\"} to this path")
+		return
 	}
+	ws, err := h.space(r.Context(), u, ref)
 	if err != nil {
 		spaceError(w, err)
 		return
@@ -683,6 +683,18 @@ func (h *handler) forwardSpace(w http.ResponseWriter, r *http.Request, u auth.Us
 	next.URL.Path = path
 	next.URL.RawPath = ""
 	forward(ws, w, next)
+}
+
+// space opens the workspace that ref names among u's own: its ID or slug, "" for the first one.
+func (h *handler) space(ctx context.Context, u auth.User, ref string) (*Workspace, error) {
+	if h.WS.shared == nil {
+		return h.WS.Open(ctx, u)
+	}
+	sp, err := h.WS.shared.SpaceRef(ctx, u.ID, ref)
+	if err != nil {
+		return nil, err
+	}
+	return h.WS.openSpace(ctx, sp)
 }
 
 // mcp is both the MCP endpoint and a screen of the web app: a browser navigation gets the app. MCP clients are

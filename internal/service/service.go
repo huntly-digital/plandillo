@@ -115,8 +115,14 @@ func (s *Service) write(ctx context.Context, actor string, fn func(*op) error) e
 		return invalid("unknown actor %q", actor)
 	}
 	o := &op{actor: actor}
+	admitted := s.admission(ctx)
 	err := s.st.WithTx(ctx, func(tx *store.Tx) error {
 		o.tx = tx
+		if admitted != nil {
+			if err := admitted(tx); err != nil {
+				return err
+			}
+		}
 		if err := fn(o); err != nil {
 			return err
 		}

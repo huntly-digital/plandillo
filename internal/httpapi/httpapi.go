@@ -153,6 +153,7 @@ func Router(d Deps) http.Handler {
 		r.Get("/cli/install.sh", CLIInstallScript)
 		r.Get("/cli/install.ps1", CLIInstallScript)
 		r.Get("/mcp/token", a.h(a.mcpToken))
+		r.Post("/mcp/token", a.h(a.mcpToken)) // the UI's call; selfhost answers it itself after a password check
 		r.Post("/mcp/token/rotate", a.h(a.mcpRotate))
 		r.Get("/mcp/calls", a.h(a.mcpCalls))
 		r.Delete("/mcp/calls", a.h(a.mcpClearCalls))
@@ -276,7 +277,7 @@ func bearer(svc *service.Service, next http.Handler) http.Handler {
 			writeError(w, 401, "unauthorized", "missing or invalid bearer token")
 			return
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r.WithContext(service.AdmitMCPToken(r.Context(), token)))
 	})
 }
 

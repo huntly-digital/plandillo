@@ -7,7 +7,7 @@ Connect Codex, Claude Code or another OAuth-capable Streamable HTTP client using
 3. Sign in to Plandillo if prompted, select the workspace and approve the requested access. Clear the write checkbox to allow reads only. The client receives and refreshes its tokens automatically.
 4. Ask “What’s on my board today?” and check the workspace call log. To disconnect one client, open **Integrations → Connected apps** in that workspace.
 
-For a local board, authorize using a loopback address on the machine running Plandillo. A remote client must be able to reach the HTTPS installation. For a script or a client that only supports static credentials, copy the workspace token from **Integrations** into its secret settings and send `Authorization: Bearer <TOKEN>`. Rotating this token also requires OAuth clients for that workspace to authorize again.
+For a local board, authorize using a loopback address on the machine running Plandillo. A remote client must be able to reach the HTTPS installation. For a script or a client that only supports static credentials, copy the workspace token from **Integrations** into its secret settings and send `Authorization: Bearer <TOKEN>`; on a selfhost server, showing or rotating the token asks for your account password. Rotating this token also requires OAuth clients for that workspace to authorize again and stops calls still running with the old token.
 
 <p align="center">
   <img src="images/mcp-dark.png" alt="Integrations showing the server address, masked token and access mode" width="820">

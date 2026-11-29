@@ -176,7 +176,7 @@ Open Plandillo on an HTTPS hostname in `PLANDILLO_ALLOWED_HOSTS`. For local test
 
 **Accounts and workspaces.** An account can own several private workspaces. Use the sidebar selector to switch and the workspace settings to create, rename, archive or restore one. Archiving revokes its generated MCP token. Permanent deletion requires an archived workspace, its exact name and, in selfhost mode, the account password. The last active workspace must stay available. Each workspace has a separate Integrations page, bearer and tool policy. The local environment token, when supplied, applies to the original workspace only. Selfhost ignores `PLANDILLO_MCP_TOKEN` and `PLANDILLO_SEED`.
 
-**Account security.** Settings → Security lists signed-in devices and lets the owner revoke individual sessions, add passkeys or enable an authenticator. Password sign-in then requires a six-digit TOTP code. Passkeys can sign in independently. Changing the password ends every session, including copies of the current cookie, and gives the browser that made the change a new session. Recovery invalidates previous sessions, passkeys, TOTP enrollment and generated workspace tokens.
+**Account security.** Settings → Security lists signed-in devices and lets the owner revoke individual sessions, add passkeys or enable an authenticator. Password sign-in then requires a six-digit TOTP code. Passkeys can sign in independently. Changing the password ends every session, including copies of the current cookie, and gives the browser that made the change a new session. Recovery invalidates previous sessions, passkeys, TOTP enrollment and generated workspace tokens. A workspace MCP token survives sign-out and password changes, so Integrations asks for the account password before it shows, copies or rotates the token. Rotating it also stops calls that are still running with the old token, Code Mode runs included.
 
 **Storage and restore.** For a fresh installation, use a new data directory or a dedicated empty PostgreSQL database. An installation with the earlier per-profile layout needs its original binary and storage. The server checks the layout before opening it for application writes and pins each new installation to its chosen mode.
 
@@ -205,6 +205,7 @@ Limits:
 | `POST /api/auth/recovery-code`, `POST /api/auth/recover` | Issue a code with the signed-in owner's password, or reset using username, code and new password (`password`). Both return `recovery_code` |
 | `PUT /api/admin/users/{id}/blocked` | Set `{"blocked":true}` or `false` as administrator |
 | `DELETE /api/auth/account` | Delete the signed-in owner's account with `{"password":"…"}` |
+| `POST /api/mcp/token`, `POST /api/mcp/token/rotate` | Show or rotate the workspace's MCP token with the owner's current `password` (under `/api/workspaces/{id}/` for another workspace). `GET /api/mcp/token` is refused |
 
 ### Push notifications
 

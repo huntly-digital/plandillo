@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -818,5 +819,46 @@ func TestPagesRESTNumericIDBeatsDigitSlug(t *testing.T) {
 	}
 	if res := do(t, "GET", api+"/projects/999999/pages", "", nil); res.StatusCode != 404 {
 		t.Errorf("unknown project id: %d, want 404", res.StatusCode)
+	}
+}
+
+// A Code Mode run admitted before a rotation cannot write afterwards: each codemode.* write re-checks the token.
+func TestRotationStopsAdmittedCodeModeWrites(t *testing.T) {
+	st, err := openTestStore(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	svc := service.New(st, events.NewBus(), time.UTC)
+	ctx := context.Background()
+	token, err := svc.EnsureMCPSettings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before, after string
+	run := func(_ context.Context, _ string, call func(string, json.RawMessage) (string, error)) (string, error) {
+		_, err := call("create_project", json.RawMessage(`{"name":"before"}`))
+		before = fmt.Sprint(err)
+		if _, err := svc.RotateMCPToken(ctx); err != nil {
+			return "", err
+		}
+		_, err = call("create_project", json.RawMessage(`{"name":"after"}`))
+		after = fmt.Sprint(err)
+		return "{}", nil
+	}
+	srv := httptest.NewServer(Router(Deps{Svc: svc, Bus: events.NewBus(), AllowedHosts: []string{"127.0.0.1"},
+		MCP: mcpserver.WithEvaluator(svc, time.UTC, run), Web: http.NotFoundHandler(), OnDemandCheck: true}))
+	t.Cleanup(srv.Close)
+	body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"code","arguments":{"code":"1"}}}`
+	res := do(t, "POST", srv.URL+"/mcp/code", body, map[string]string{"Authorization": "Bearer " + token, "Accept": "application/json, text/event-stream"})
+	if res.StatusCode != 200 {
+		t.Fatalf("code call: %d", res.StatusCode)
+	}
+	if before != "<nil>" || !strings.HasPrefix(after, "forbidden:") {
+		t.Fatalf("write before rotation: %s; after: %s", before, after)
+	}
+	ps, err := svc.ListProjects(ctx, false)
+	if err != nil || len(ps) != 1 || ps[0].Name != "before" {
+		t.Fatalf("projects = %+v %v", ps, err)
 	}
 }

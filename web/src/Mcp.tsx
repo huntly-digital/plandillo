@@ -4,7 +4,7 @@ import { OAuthConnections } from './OAuth'
 // Top: status strip (checks folded unless one failed). Main column: connect, apps, access, tools (folded). Side column: the log.
 import { Fragment, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { type McpTool, agentName, api, dayHead, fmtStamp, isoDay, mcpHealthLabel } from './api'
+import { type McpTool, agentName, api, dayHead, errText, fmtStamp, isoDay, mcpHealthLabel, useMe } from './api'
 import { useOnline } from './connection'
 import { Icon } from './icons'
 import { locale, tr } from './i18n'
@@ -61,15 +61,25 @@ export function Mcp() {
 
   const [token, setToken] = useState<string | null>(null) // full token once revealed or rotated
   const [rotated, setRotated] = useState(false)
-  const reveal = useMutation({ mutationFn: api.mcpToken, onSuccess: (t) => setToken(t.token) })
+  // Selfhost: the token outlives the session, so showing or reissuing it asks for the account password first.
+  const selfhost = useMe().data?.mode === 'selfhost'
+  const [asking, setAsking] = useState<'reveal' | 'rotate' | null>(null)
+  const [password, setPassword] = useState('')
+  const ask = (what: typeof asking) => { reveal.reset(); rotate.reset(); setPassword(''); setAsking(what) }
+  const reveal = useMutation({ gcTime: 0, mutationFn: api.mcpToken, onSuccess: (t) => { setToken(t.token); setAsking(null); setPassword('') } })
   const rotate = useMutation({
+    gcTime: 0,
     mutationFn: api.rotateMcpToken,
-    onSuccess: (t) => { setToken(t.token); setRotated(true); qc.invalidateQueries({ queryKey: ['mcp-settings'] }); qc.invalidateQueries({ queryKey: ['oauth-connections'] }) },
+    onSuccess: (t) => { setToken(t.token); setRotated(true); setAsking(null); setPassword(''); qc.invalidateQueries({ queryKey: ['mcp-settings'] }); qc.invalidateQueries({ queryKey: ['oauth-connections'] }) },
   })
   const clear = useMutation({ mutationFn: api.clearMcpCalls, onSettled: () => qc.invalidateQueries({ queryKey: ['mcp-calls'] }) })
   const [copied, setCopied] = useState('')
   const flash = (what: string) => { setCopied(what); setTimeout(() => setCopied(''), 1500) }
-  const fullToken = async () => token ?? (await api.mcpToken()).token
+  const copyToken = async () => {
+    if (!token && selfhost) return ask('reveal') // copy after the password reveals it
+    await copyText(token ?? (await api.mcpToken()).token)
+    flash('token')
+  }
 
   const s = settings.data
   const st = status.data
@@ -161,15 +171,24 @@ export function Mcp() {
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex h-8 min-w-0 flex-[1_1_240px] items-center gap-2 rounded-md border border-ln bg-sf2 pr-0.5 pl-2.5 text-[13px]">
                   <Icon name="key" size={14} /><span className="flex-1 truncate font-mono text-[12.5px]">{shownToken}</span>
-                  <button type="button" className={BTN_SQ} aria-label={token ? tr('Скрыть токен') : tr('Показать токен')} title={token ? tr('Скрыть токен') : tr('Показать токен')} onClick={() => (token ? setToken(null) : reveal.mutate())}><Icon name={token ? 'x' : 'search'} size={14} /></button>
-                  <button type="button" className={BTN_SQ} aria-label={tr('Копировать токен')} title={tr('Копировать токен')} onClick={async () => { await copyText(await fullToken()); flash('token') }}><Icon name={copied === 'token' ? 'check' : 'link'} size={14} /></button>
+                  <button type="button" className={BTN_SQ} aria-label={token ? tr('Скрыть токен') : tr('Показать токен')} title={token ? tr('Скрыть токен') : tr('Показать токен')} onClick={() => (token ? setToken(null) : selfhost ? ask('reveal') : reveal.mutate(''))}><Icon name={token ? 'x' : 'search'} size={14} /></button>
+                  <button type="button" className={BTN_SQ} aria-label={tr('Копировать токен')} title={tr('Копировать токен')} onClick={copyToken}><Icon name={copied === 'token' ? 'check' : 'link'} size={14} /></button>
                 </div>
                 <ConfirmButton className={BTN_SM + ' [&.warn]:border-rd [&.warn]:text-rd'} label={tr('Перевыпустить токен')} armed={tr('Перевыпуск отключит токен и приложения этого пространства. Продолжить?')} disabled={!s || s.token_from_env || rotate.isPending}
-                  icon={<Icon name="clock" size={14} />} onConfirm={() => rotate.mutate()} />
+                  icon={<Icon name="clock" size={14} />} onConfirm={() => (selfhost ? ask('rotate') : rotate.mutate(''))} />
               </div>
+              {asking && (
+                <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); (asking === 'reveal' ? reveal : rotate).mutate(password) }}>
+                  <span className="basis-full text-[13px]">{asking === 'reveal' ? tr('Токен даёт доступ к пространству и после выхода из аккаунта. Введите пароль, чтобы показать его.') : tr('Введите пароль, чтобы перевыпустить токен.')}</span>
+                  <input className="h-8 min-w-0 flex-[1_1_200px] rounded-md border border-ln bg-sf px-2.5 text-[13px]" aria-label={tr('Текущий пароль')} type="password" autoComplete="current-password" required autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <button className={BTN_SM} disabled={reveal.isPending || rotate.isPending}>{tr('Подтвердить')}</button>
+                  <button type="button" className={BTN_SM} onClick={() => ask(null)}>{tr('Отмена')}</button>
+                </form>
+              )}
+              {reveal.isError && <div className="text-[13px] text-rd" role="alert">{errText(reveal.error)}</div>}
               <span className="text-xs text-t3">{s?.token_from_env ? tr('Задан в .env как PLANDILLO_MCP_TOKEN: перевыпуск отключён.') : tr('Для входа через браузер достаточно адреса сервера.')}</span>
               {rotated && <div className="text-[13px] text-dgt" role="status">{tr('Токен перевыпущен. Скопируйте новый токен и обновите его в клиенте.')}</div>}
-              {rotate.isError && <div className="text-[13px] text-rd" role="alert">{rotate.error.message}</div>}
+              {rotate.isError && <div className="text-[13px] text-rd" role="alert">{errText(rotate.error)}</div>}
             </div>
             {patchError}
           </section>

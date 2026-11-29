@@ -2,6 +2,7 @@ package selfhost
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -227,5 +228,48 @@ func TestOwnerRotationEndsActiveBearer(t *testing.T) {
 	}
 	if rec := s.do("POST", "/mcp", "{}", nil, withAuth(mcpHdr, old)); rec.Code != 401 {
 		t.Fatal("rotated bearer accepted")
+	}
+}
+
+// The MCP bearer outlives the session, so reading or rotating it in selfhost needs the owner's current password.
+func TestMCPTokenNeedsPassword(t *testing.T) {
+	for name, s := range map[string]*server{"own": newServer(t), "shared": sharedServer(t)} {
+		t.Run(name, func(t *testing.T) {
+			c, ws := s.addUser("owner")
+			old := bearerFor(t, ws)
+			paths := []string{"/api/mcp/token"}
+			if s.ws.shared != nil {
+				paths = append(paths, "/api/workspaces/"+strconv.FormatInt(ws.ID, 10)+"/mcp/token")
+			}
+			for _, path := range paths {
+				for _, r := range []struct {
+					method, path, body string
+					code               int
+				}{
+					{"GET", path, "", 403},
+					{"POST", path, `{}`, 401},
+					{"POST", path, `{"password":"wrong"}`, 401},
+					{"POST", path + "/rotate", `{"password":"wrong"}`, 401},
+				} {
+					rec := s.do(r.method, r.path, r.body, c, nil)
+					if rec.Code != r.code || strings.Contains(rec.Body.String(), strings.TrimPrefix(old, "Bearer ")) {
+						t.Fatalf("%s %s %s: %d %s", r.method, r.path, r.body, rec.Code, rec.Body)
+					}
+				}
+				if bearerFor(t, ws) != old {
+					t.Fatal("refused rotation changed the token")
+				}
+				var tok service.TokenInfo
+				rec := s.do("POST", path, `{"password":"`+testPassword+`"}`, c, nil)
+				if json.Unmarshal(rec.Body.Bytes(), &tok); rec.Code != 200 || "Bearer "+tok.Token != old {
+					t.Fatalf("reveal with password: %d %s", rec.Code, rec.Body)
+				}
+				rec = s.do("POST", path+"/rotate", `{"password":"`+testPassword+`"}`, c, nil)
+				if json.Unmarshal(rec.Body.Bytes(), &tok); rec.Code != 200 || "Bearer "+tok.Token == old || bearerFor(t, ws) != "Bearer "+tok.Token {
+					t.Fatalf("rotate with password: %d %s", rec.Code, rec.Body)
+				}
+				old = "Bearer " + tok.Token
+			}
+		})
 	}
 }

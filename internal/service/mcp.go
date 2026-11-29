@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -168,6 +169,39 @@ func (s *Service) RotateMCPToken(ctx context.Context) (TokenInfo, error) {
 	return TokenInfo{Token: tok, Masked: maskToken(tok)}, err
 }
 
+type admittedMCPToken struct{}
+
+// AdmitMCPToken records the bearer that admitted an MCP request. Every write made with ctx, including the
+// codemode.* callbacks of a Code Mode run, re-checks it inside its transaction, so a rotation stops the writes
+// of calls that were already running.
+func AdmitMCPToken(ctx context.Context, token string) context.Context {
+	return context.WithValue(ctx, admittedMCPToken{}, sha256.Sum256([]byte(token)))
+}
+
+// admission returns the check write runs in its transaction, or nil when ctx was not admitted by a token.
+func (s *Service) admission(ctx context.Context) func(*store.Tx) error {
+	admitted, ok := ctx.Value(admittedMCPToken{}).([sha256.Size]byte)
+	if !ok {
+		return nil
+	}
+	s.tokenMu.Lock() // not held inside the transaction: RotateMCPToken holds it while it waits to write
+	env := s.envToken
+	s.tokenMu.Unlock()
+	return func(tx *store.Tx) error {
+		current := env
+		if current == "" {
+			var err error
+			if current, _, err = tx.Setting(settingToken); err != nil {
+				return err
+			}
+		}
+		if current == "" || sha256.Sum256([]byte(current)) != admitted {
+			return Forbidden("the MCP token was rotated after this call started; reconnect with the new token")
+		}
+		return nil
+	}
+}
+
 type MCPToolState struct {
 	ToolInfo
 	Enabled bool `json:"enabled"`
@@ -322,6 +356,7 @@ func shortAuditText(text string) string {
 
 // RecordMCPCall appends one line to the call log; errCode "" means the call succeeded.
 func (s *Service) RecordMCPCall(ctx context.Context, actor, tool, args string, dur time.Duration, errCode string) error {
+	ctx = context.WithValue(ctx, admittedMCPToken{}, nil) // the log keeps calls refused after a rotation too
 	args = shortAuditText(args)
 	tool = LogToolName(tool)
 	if len(errCode) > 48 {

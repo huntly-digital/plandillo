@@ -248,6 +248,8 @@ export const MESSAGES: Record<string, [en: string, uk: string]> = {
   'Удалить мой аккаунт': ['Delete my account', 'Видалити мій обліковий запис'],
   'Рабочие данные будут удалены. Для подтверждения введите пароль.': ['Your workspace data will be deleted. Enter your password to confirm.', 'Дані робочого простору буде видалено. Введіть пароль для підтвердження.'],
   'Предыдущий код перестанет действовать. Введите пароль.': ['Your previous code will expire. Enter your password.', 'Попередній код стане недійсним. Введіть пароль.'],
+  'Токен даёт доступ к пространству и после выхода из аккаунта. Введите пароль, чтобы показать его.': ['The token keeps access to this workspace even after you sign out. Enter your password to show it.', 'Токен дає доступ до простору й після виходу з облікового запису. Введіть пароль, щоб показати його.'],
+  'Введите пароль, чтобы перевыпустить токен.': ['Enter your password to reissue the token.', 'Введіть пароль, щоб перевипустити токен.'],
   'Файл превышает 2 МиБ': ['File exceeds 2 MiB', 'Файл перевищує 2 МіБ'],
   'Не удалось прочитать файл': ['Could not read the file', 'Не вдалося прочитати файл'],
   'Формат страницы': ['Page format', 'Формат сторінки'],

@@ -237,7 +237,8 @@ async function req<T>(method: string, url: string, body?: unknown, budget?: Coll
     sessionRequests.signal.throwIfAborted()
     owner = observed
   }
-  if (data?.error?.code === 'session_changed' || (res.status === 401 && typeof owner === 'number' && (data?.error?.code === 'unauthorized' || !url.startsWith('/api/auth/')))) leaveWorkspace()
+  // invalid_credentials is a mistyped password in a confirmation, not an ended session.
+  if (data?.error?.code === 'session_changed' || (res.status === 401 && typeof owner === 'number' && data?.error?.code !== 'invalid_credentials' && (data?.error?.code === 'unauthorized' || !url.startsWith('/api/auth/')))) leaveWorkspace()
   sessionRequests.signal.throwIfAborted()
   if (!res.ok) throw new ApiError(data?.error?.code ?? 'internal', data?.error?.message ?? data?.error_description ?? res.statusText, res.status)
   if (!data?.challenge && ['/api/auth/login/totp','/api/auth/login', '/api/auth/passkeys/login/finish', '/api/auth/logout', '/api/auth/setup', '/api/auth/register', '/api/auth/account', '/api/auth/recover', '/api/auth/invite'].includes(url)) {
@@ -408,8 +409,9 @@ export const api = {
   mcpCheck: () => req<CheckResult>('POST', '/api/mcp/check'),
   mcpSettings: () => req<McpSettings>('GET', '/api/mcp/settings'),
   patchMcpSettings: (b: { access_mode?: string; tools?: Record<string, boolean> }) => req<McpSettings>('PATCH', '/api/mcp/settings', b),
-  mcpToken: () => req<TokenInfo>('GET', '/api/mcp/token'),
-  rotateMcpToken: () => req<TokenInfo>('POST', '/api/mcp/token/rotate'),
+  // Selfhost asks for the owner's password: the token outlives the session. Local mode has none and ignores it.
+  mcpToken: (password = '') => req<TokenInfo>('POST', '/api/mcp/token', { password }),
+  rotateMcpToken: (password = '') => req<TokenInfo>('POST', '/api/mcp/token/rotate', { password }),
   mcpCalls: (filter: string, limit = 50) => req<McpCall[]>('GET', `/api/mcp/calls?filter=${filter}&limit=${limit}`),
   clearMcpCalls: () => req<void>('DELETE', '/api/mcp/calls'),
   updateProject: (id: number, b: Record<string, unknown>) => req<Project>('PATCH', `/api/projects/${id}`, b),
