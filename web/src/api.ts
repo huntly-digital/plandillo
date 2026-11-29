@@ -60,7 +60,10 @@ export type PushSettings = { endpoint: string; p256dh: string; auth: string; age
 export type Note = { id: number; task_id: number; author: string; body_md: string; created_at: string }
 export type AttentionItem = Pick<Task, 'id' | 'code' | 'title' | 'status_name' | 'status_category' | 'priority' | 'issue_kind' | 'report_count'> & { project: string }
 export type HTMLDocumentInfo = { id: number; title: string; version: number; author: string; created_at: string }
-export type TaskDetail = Task & { documents?: HTMLDocumentInfo[]; subtasks: Task[]; notes: Note[]; activity: Activity[] }
+export type TaskImage = { id: number; type: string; bytes: number; hash: string; author: string; created_at: string }
+export type TaskDetail = Task & { documents?: HTMLDocumentInfo[]; images?: TaskImage[]; subtasks: Task[]; notes: Note[]; activity: Activity[] }
+/** The image's address; ?v=<content hash> lets the browser keep it. */
+export const imageUrl = (m: TaskImage) => workspaceApi(`/api/task-images/${m.id}?v=${m.hash}`)
 export type Hit = {
   id: number; project_id: number; code: string; title: string; status: string; status_name: string; status_color: string; snippet?: string
 }
@@ -289,12 +292,13 @@ async function taskPages(ref: string) {
   return collectPages<TaskDetail>(`/api/tasks/${encodeURIComponent(code)}`, row => {
     if (!row || typeof row.code !== 'string' || typeof row.title !== 'string' || !Number.isSafeInteger(row.id)
       || !Array.isArray(row.notes) || !Array.isArray(row.activity) || !Array.isArray(row.subtasks)
-      || row.documents != null && !Array.isArray(row.documents)) throw new Error(tr('Не удалось прочитать задачу'))
-    return Math.max(row.subtasks.length, row.notes.length, row.documents?.length ?? 0)
+      || row.documents != null && !Array.isArray(row.documents) || row.images != null && !Array.isArray(row.images)) throw new Error(tr('Не удалось прочитать задачу'))
+    return Math.max(row.subtasks.length, row.notes.length, row.documents?.length ?? 0, row.images?.length ?? 0)
   }, (all, page) => {
     all.subtasks.push(...page.subtasks)
     all.notes.push(...page.notes)
     if (page.documents?.length) (all.documents ??= []).push(...page.documents)
+    if (page.images?.length) (all.images ??= []).push(...page.images)
   })
 }
 
@@ -437,6 +441,7 @@ export const api = {
   deleteTask: (ref: string) => req<{ trashed: number }>('DELETE', `/api/tasks/${ref}`),
   restoreTask: (ref: string) => req<Task>('POST', `/api/tasks/${ref}/restore`),
   addNote: (ref: string, body_md: string) => req<Note>('POST', `/api/tasks/${ref}/notes`, { body_md }),
+  addTaskImage: (ref: string, data: string) => req<TaskImage>('POST', `/api/tasks/${encodeURIComponent(ref)}/images`, { data }),
   taskPages: (ref: string) => req<TaskPage[]>('GET', `/api/tasks/${ref}/pages`),
   pages: (pid: number) => listPages<Page>(`/api/projects/${pid}/pages`),
   page: wikiPage,

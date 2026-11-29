@@ -3,7 +3,7 @@ import { workspacePath } from './workspacePath'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  type Activity, type Field, type Status, type TaskDetail, addDays, api, fmtDay, fmtStamp, isoDay, statusChip, statusColor, todayStr,
+  type Activity, type Field, type Status, type TaskDetail, addDays, api, fmtDay, fmtStamp, imageUrl, isoDay, statusChip, statusColor, todayStr,
   useProjects, isAgent, useProjectsMeta, useWho,
 } from './api'
 import { closesIssue, useCloseReason } from './CloseReason'
@@ -370,6 +370,15 @@ function Description({ d, readOnly, onSave }: { d: TaskDetail; readOnly: boolean
         <p className={MUTED}>{tr('Описания нет. Нажмите «Markdown», чтобы добавить.')}</p>
       )}
       {!edit && !readOnly && <div className="mt-2"><HtmlDocuments key={d.id} docs={d.documents} owner={{ task: d.code }} /></div>}
+      {!!d.images?.length && (
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label={tr('Изображения')}>
+          {d.images.map((m) => (
+            <li key={m.id}><a href={imageUrl(m)} target="_blank" rel="noopener" aria-label={tr('Открыть изображение')} className="block overflow-hidden rounded-md border border-ln hover:border-ac">
+              <img src={imageUrl(m)} alt="" loading="lazy" className="block h-24 w-32 bg-sk object-cover" />
+            </a></li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }

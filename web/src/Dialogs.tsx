@@ -1,5 +1,5 @@
 // "New task" (key C), "New project" and "Import Markdown" dialogs. Pickers are chips and segmented buttons, not native selects.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type Project, addDays, api, errorKind, fmtDay, todayStr, useProjectsMeta } from './api'
 import { useOnline } from './connection'
@@ -9,7 +9,7 @@ import { ProjectIconPicker } from './ProjectIconPicker'
 import { tr } from './i18n'
 import { type ImportFile } from './launchFile'
 import { MarkdownBody } from './MarkdownBody'
-import { navigate } from './router'
+import { navigate, setParam } from './router'
 import { Dialog, btn, btnPri, cap } from './ui'
 import { useSpaces } from './Workspaces'
 import { workspaceSlug } from './workspacePath'
@@ -29,6 +29,8 @@ export function NewTaskDialog({ projects, project, date, status, title: initial 
 }) {
   const qc = useQueryClient()
   const [pid, setPid] = useState((project ?? projects[0])?.id)
+  const [bug, setBug] = useState<{ file?: Blob }>()
+  usePastedImage((file) => setBug({ file }))
   const [title, setTitle] = useState(initial)
   const [desc, setDesc] = useState(shared)
   const [st, setSt] = useState(status ?? '')
@@ -58,6 +60,7 @@ export function NewTaskDialog({ projects, project, date, status, title: initial 
     else setDraftFailed(true)
   }
   const tomorrow = addDays(todayStr(), 1)
+  if (bug) return <BugReportDialog projects={projects} project={proj} file={bug.file} onClose={onClose} />
 
   return (
     <Dialog title={tr('Новая задача')} onClose={onClose}>
@@ -119,8 +122,96 @@ export function NewTaskDialog({ projects, project, date, status, title: initial 
         : create.isError && <div className={errline} role="alert">{create.error.message}</div>}
       {draftFailed && <div className={errline} role="alert">{tr('Не удалось сохранить черновик на этом устройстве.')}</div>}
       <div className={foot}>
+        {!offline && <button type="button" className={btn + ' mr-auto'} onClick={() => setBug({})}>{tr('Сообщить об ошибке по скриншоту')}</button>}
         <button type="button" className={btn} onClick={onClose}>{tr('Отмена')}</button>
         <button type="button" className={btnPri} disabled={!title.trim() || !proj || create.isPending} onClick={submit}>{offline ? tr('Сохранить черновик') : tr('Создать')}</button>
+      </div>
+    </Dialog>
+  )
+}
+
+const IMAGE_MAX = 5 << 20 // bytes, the server's limit for one image
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+
+/** Calls onImage with an image pasted anywhere (Ctrl/Cmd+V) while the dialog is open. */
+function usePastedImage(onImage: (file: File) => void) {
+  useEffect(() => {
+    const paste = (e: ClipboardEvent) => {
+      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
+      if (file) { e.preventDefault(); onImage(file) }
+    }
+    document.addEventListener('paste', paste)
+    return () => document.removeEventListener('paste', paste)
+  }, [onImage])
+}
+
+/** Base64 of an image the server accepts: a large photo or another format (HEIC, GIF) is re-encoded as JPEG. */
+async function imageData(f: Blob) {
+  let blob = f
+  if (!IMAGE_TYPES.includes(f.type) || f.size > IMAGE_MAX) {
+    // shortcut: one JPEG pass at most 2560 px wide; lower the quality in steps if real photos still exceed 5 MiB
+    const bmp = await createImageBitmap(f)
+    const k = Math.min(1, 2560 / Math.max(bmp.width, bmp.height))
+    const c = document.createElement('canvas')
+    c.width = Math.round(bmp.width * k)
+    c.height = Math.round(bmp.height * k)
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+    blob = await new Promise<Blob>((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error())), 'image/jpeg', 0.85))
+  }
+  const url = await new Promise<string>((ok, fail) => {
+    const r = new FileReader()
+    r.onload = () => ok(r.result as string)
+    r.onerror = () => fail(r.error)
+    r.readAsDataURL(blob)
+  })
+  return url.slice(url.indexOf(',') + 1)
+}
+
+/** A bug task (area "issue", like report_issue) with a pasted screenshot or a photo from the phone attached. */
+function BugReportDialog({ projects, project, file: initial, onClose }: { projects: Project[]; project?: Project; file?: Blob; onClose: () => void }) {
+  const qc = useQueryClient()
+  const [file, setFile] = useState(initial)
+  usePastedImage(setFile)
+  const preview = useMemo(() => file && URL.createObjectURL(file), [file])
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
+  const [pid, setPid] = useState((project ?? projects[0])?.id)
+  const proj = projects.find((p) => p.id === pid)
+  const [title, setTitle] = useState('')
+  const [desc, setDesc] = useState('')
+  const [key] = useState(() => crypto.getRandomValues(new Uint32Array(2)).join('-')) // a retry after a failed upload reuses the task
+  const run = useMutation({
+    mutationFn: async () => {
+      const data = await imageData(file!).catch(() => { throw new Error(tr('Не удалось прочитать изображение')) })
+      const t = await api.createTask({ project: proj!.key, title: title.trim(), description_md: desc.trim(), area: 'issue', client_key: key })
+      await api.addTaskImage(t.code, data)
+      return t
+    },
+    onSuccess: (t) => { void qc.invalidateQueries(); onClose(); setParam('task', t.code, false) },
+  })
+  const ready = !!file && !!proj && !!title.trim() && !run.isPending
+  return (
+    <Dialog title={tr('Сообщить об ошибке по скриншоту')} onClose={onClose}>
+      {preview && <img src={preview} alt={tr('Скриншот ошибки')} className="max-h-64 w-full rounded-md border border-ln bg-sk object-contain" />}
+      <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+        <span className={btn}>{file ? tr('Другое фото') : tr('Выбрать фото')}</span>
+        {!file && <span className="text-t2">{tr('или вставьте скриншот: Ctrl+V, ⌘V')}</span>}
+        <input type="file" className="sr-only" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFile(f) }} />
+      </label>
+      <input className={textin} placeholder={tr('Что не так')} aria-label={tr('Название задачи')} value={title} onChange={(e) => setTitle(e.target.value)} />
+      <textarea className="min-h-20 resize-y border border-ln rounded-md bg-sf px-2.5 py-2 text-[13px] text-tx focus:border-ring focus:ring-[3px] focus:ring-ring focus:outline-none" rows={3}
+        placeholder={tr('Как воспроизвести и что ожидали увидеть')} aria-label={tr('Описание')} value={desc} onChange={(e) => setDesc(e.target.value)} />
+      <div className={field}>
+        <span className={cap}>{tr('Проект')}</span>
+        <div className={chips}>
+          {projects.map((p) => (
+            <button key={p.id} type="button" className={p.id === pid ? choiceOn : choiceOff} onClick={() => setPid(p.id)}><ProjectTile project={p} size={16} radius={5} />{p.name}</button>
+          ))}
+        </div>
+      </div>
+      {run.isError && <div className={errline} role="alert">{run.error.message}</div>}
+      <div className={foot}>
+        <button type="button" className={btn} onClick={onClose}>{tr('Отмена')}</button>
+        <button type="button" className={btnPri} disabled={!ready} onClick={() => run.mutate()}>{tr('Создать')}</button>
       </div>
     </Dialog>
   )
