@@ -270,3 +270,22 @@ func TestAgentAttributionOverHTTP(t *testing.T) {
 		}
 	}
 }
+
+// create_project takes the repository link and list_projects shows it, so an agent can match a project to its code.
+func TestProjectRepoOverMCP(t *testing.T) {
+	st, err := openTestStore(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	call := caller(t, Handler(service.New(st, events.NewBus(), time.UTC), time.UTC))
+	if out := call("create_project", `{"name":"Code","key":"CD","repo":"acme/app"}`); !strings.Contains(out, `"repo":"https://github.com/acme/app"`) {
+		t.Fatalf("create_project: %s", out)
+	}
+	if out := call("create_project", `{"name":"Bad","repo":"https://user:pw@github.com/a/b"}`); !strings.HasPrefix(out, "ERR ") {
+		t.Fatalf("a repo with credentials was accepted: %s", out)
+	}
+	if out := call("list_projects", `{}`); !strings.Contains(out, `"repo":"https://github.com/acme/app"`) {
+		t.Fatalf("list_projects: %s", out)
+	}
+}

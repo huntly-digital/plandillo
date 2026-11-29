@@ -1162,3 +1162,37 @@ func TestSearchFindsTasksByBareNumber(t *testing.T) {
 		t.Fatalf(`search "08" = %s, want AA-08`, got)
 	}
 }
+
+// A project's repository link is validated and kept on create and update; owner/name becomes a GitHub URL.
+func TestProjectRepo(t *testing.T) {
+	s, ctx := newSvc(t), context.Background()
+	p, err := s.CreateProject(ctx, ActorDenis, ProjectInput{Name: "Code", Repo: " acme/plandillo "})
+	if err != nil || p.Repo != "https://github.com/acme/plandillo" {
+		t.Fatalf("create: repo %q, %v", p.Repo, err)
+	}
+	for in, want := range map[string]string{
+		"git@gitlab.com:acme/tools.git":          "git@gitlab.com:acme/tools.git",
+		"https://git.example.org:8443/a/b/c.git": "https://git.example.org:8443/a/b/c.git",
+		"":                                       "",
+	} {
+		if p, err = s.UpdateProject(ctx, ActorDenis, p.ID, ProjectPatch{Repo: &in}); err != nil || p.Repo != want {
+			t.Fatalf("update %q: repo %q, %v", in, p.Repo, err)
+		}
+	}
+	keep := "acme/plandillo"
+	if _, err = s.UpdateProject(ctx, ActorDenis, p.ID, ProjectPatch{Repo: &keep}); err != nil {
+		t.Fatal(err)
+	}
+	var se *Error
+	for _, bad := range []string{"http://github.com/a/b", "https://token@github.com/a/b", "https://github.com/a/b?x=1", "https://github.com/", "acme", "file:///repo", "https://github.com/" + strings.Repeat("a", 190)} {
+		if _, err := s.UpdateProject(ctx, ActorDenis, p.ID, ProjectPatch{Repo: &bad}); !asErr(err, &se) || se.Code != "validation" {
+			t.Fatalf("update %q accepted: %v", bad, err)
+		}
+		if _, err := s.CreateProject(ctx, ActorDenis, ProjectInput{Name: "Bad", Repo: bad}); !asErr(err, &se) || se.Code != "validation" {
+			t.Fatalf("create %q accepted: %v", bad, err)
+		}
+	}
+	if p, err = s.GetProject(ctx, p.ID); err != nil || p.Repo != "https://github.com/acme/plandillo" {
+		t.Fatalf("stored repo %q, %v", p.Repo, err)
+	}
+}

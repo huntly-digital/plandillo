@@ -168,6 +168,9 @@ var (
 	colorRe    = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 	keyRe      = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,4}$`)
 	codeRe     = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]{1,4})-(\d+)$`)
+	// A Git remote without credentials: https://host/path or git@host:path; owner/name means GitHub.
+	repoRe       = regexp.MustCompile(`^(?:https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/|git@[A-Za-z0-9.-]+:)[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~-]+)*$`)
+	githubRepoRe = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$`)
 
 	projectIcons = []string{"target", "clover", "key", "stack", "candle", "bars", "board", "plug", "flag", "tag", "doc", "cal", "link", "spark", "home", "cart", "globe"}
 	// projectColors is the 10-colour project palette; new projects take the next one.
@@ -224,6 +227,7 @@ type ProjectInput struct {
 	Icon        string `json:"icon"`
 	Color       string `json:"color"`
 	Description string `json:"description"`
+	Repo        string `json:"repo"`
 	Lang        string `json:"lang"` // names the default statuses: ru (also when empty), en or uk
 }
 
@@ -301,7 +305,11 @@ func createProject(o *op, in ProjectInput) (store.Project, error) {
 	} else if err := checkKey(o.tx, key, 0); err != nil {
 		return store.Project{}, err
 	}
-	p, err := o.tx.InsertProject(store.Project{Slug: slug, Key: key, Name: name, Icon: icon, Color: color, Description: strings.TrimSpace(in.Description)})
+	repo, err := normalizeRepo(in.Repo)
+	if err != nil {
+		return store.Project{}, err
+	}
+	p, err := o.tx.InsertProject(store.Project{Slug: slug, Key: key, Name: name, Icon: icon, Color: color, Description: strings.TrimSpace(in.Description), Repo: repo})
 	if err != nil {
 		return p, err
 	}
@@ -367,6 +375,18 @@ func deriveKey(tx *store.Tx, slug string) (string, error) {
 	}
 }
 
+// normalizeRepo checks a project's repository link and turns owner/name into its GitHub URL; "" clears it.
+func normalizeRepo(v string) (string, error) {
+	v = strings.TrimSpace(v)
+	if githubRepoRe.MatchString(v) {
+		v = "https://github.com/" + v
+	}
+	if v != "" && (len(v) > 200 || !repoRe.MatchString(v)) {
+		return "", invalid("repo must be a Git remote without credentials, up to 200 characters: https://github.com/owner/name, git@host:owner/name or owner/name")
+	}
+	return v, nil
+}
+
 func slugify(name string) string {
 	if s := slug.ASCII(name); s != "" {
 		return s
@@ -381,6 +401,7 @@ type ProjectPatch struct {
 	Icon        *string  `json:"icon"`
 	Color       *string  `json:"color"`
 	Description *string  `json:"description"`
+	Repo        *string  `json:"repo"`
 	Position    *float64 `json:"position"`
 	Archived    *bool    `json:"archived"`
 }
@@ -426,6 +447,11 @@ func (s *Service) UpdateProject(ctx context.Context, actor string, id int64, in 
 		if in.Description != nil {
 			p.Description = strings.TrimSpace(*in.Description)
 		}
+		if in.Repo != nil {
+			if p.Repo, err = normalizeRepo(*in.Repo); err != nil {
+				return err
+			}
+		}
 		if in.Position != nil {
 			p.Position = *in.Position
 		}
@@ -446,6 +472,7 @@ func (s *Service) UpdateProject(ctx context.Context, actor string, id int64, in 
 		cmp(d, "color", old.Color, p.Color)
 		cmp(d, "icon", old.Icon, p.Icon)
 		cmp(d, "description", old.Description, p.Description)
+		cmp(d, "repo", old.Repo, p.Repo)
 		cmp(d, "archived", old.ArchivedAt != nil, p.ArchivedAt != nil)
 		if p, err = o.tx.GetProject(id); err != nil {
 			return err

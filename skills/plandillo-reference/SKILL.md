@@ -11,7 +11,7 @@ Every tool below works the same over MCP and through `plandillo-cli` (see **Use 
 
 | Tool | Arguments | Result and use |
 |---|---|---|
-| `list_projects` | `{}`, optionally `include_archived` | Key, slug, name and task counts by status. Resolve the user's project before writing. |
+| `list_projects` | `{}`, optionally `include_archived` | Key, slug, name, `repo` (Git remote, when set) and task counts by status. Resolve the user's project before writing. |
 | `get_today` | `{}` for today or `date` as YYYY-MM-DD | Server-local `date`, planned tasks grouped in `projects`, and earlier open tasks in `overdue`. |
 | `get_board` | Optional `project`, `status`, `area`, `planned_for`, `include_done` | Tasks grouped by status key. Done-category tasks are hidden by default. An explicit status selects that column. Fetch details to see checklists. |
 | `search` | `q`, optional `limit` (default 20) | Prefix search of task titles and descriptions across projects, or lookup by ID; digits alone (`7`) list tasks with that number, then numbers starting with it, in every project. Match by project and status before reusing a result. For wiki titles use `list_pages`. |
@@ -27,7 +27,7 @@ Every tool below works the same over MCP and through `plandillo-cli` (see **Use 
 
 | Tool | Arguments | Effect and constraints |
 |---|---|---|
-| `create_project` | `name`, optional `key`, `slug`, `icon`, `color`, `description` | Create a project when requested. The server can derive the key. The UI handles renaming and archiving. |
+| `create_project` | `name`, optional `key`, `slug`, `icon`, `color`, `description`, `repo` | Create a project when requested. The server can derive the key. `repo` is a Git remote without credentials (`https://…`, `git@host:path` or GitHub `owner/name`, at most 200 characters). The UI handles renaming and archiving. |
 | `create_tasks` | `tasks` array, each item needs `project` and `title` | 1–100 items in one transaction. Returns IDs and titles in input order. Use `ref` on an epic and `parent_ref` on later children in the same batch, or `parent` for an existing epic. One subtask level within one project. |
 | `update_task` | `id` and changed fields, e.g. `description_md`, `title`, `priority`, `area`, `custom`, `planned_for`, `parent` | Omitted fields stay. An empty date clears the plan date, an empty parent detaches a subtask, and a null custom value clears that field. Read the latest description before replacing it. |
 | `move_tasks` | `ids` array and at least one of `status`, `planned_for`, `project`; `reason` when closing an issue | 1–100 IDs; a repeated ID (code or number) counts once. Returns the count of tasks that actually changed: a task already in the target status, date and project is skipped. Moving across projects gives tasks new codes and moves an epic's children too. Look up the new codes in the destination board. When an agent moves or creates a task in a done-category status, the owner can receive a push notification, so do it only after the checks passed. Moving an open issue (from `report_issue`) to a done-category status needs `reason`: why it is closed, saved as its note. Without it the call fails and nothing moves. |

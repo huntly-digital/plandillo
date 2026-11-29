@@ -16,7 +16,7 @@ var MCPTools = []ToolInfo{
 	{"get_today", "read", "Plan for a day (default: today): tasks planned for the date grouped by project, plus overdue open tasks planned earlier."},
 	{"get_task", "read", "Full task by ID such as TRK-07: description, subtasks, notes, custom fields, attached image IDs and the last 20 history entries."},
 	{"search", "read", "Full-text search in task titles and descriptions (prefix match). Also finds a task by its ID, and digits alone (7) find tasks by number in every project."},
-	{"create_project", "write", "Create a project. key (2-5 chars like TRK), icon, color and description are optional."},
+	{"create_project", "write", "Create a project. key (2-5 chars like TRK), icon, color, description and repo (its Git remote) are optional."},
 	{"create_tasks", "write", "Create up to 100 tasks in one transaction. To create an epic with subtasks, give the epic a ref and the " +
 		"subtasks parent_ref = that ref (the epic must come first). Items with an external_id that already exists update that task " +
 		"instead of duplicating it. status is a status key (default backlog); an unknown area becomes a new label. New tasks go to the end of their column."},

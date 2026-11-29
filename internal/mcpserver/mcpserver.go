@@ -337,13 +337,14 @@ func (t *tools) listProjects(ctx context.Context, in listProjectsIn) (any, error
 		Slug     string         `json:"slug"`
 		Name     string         `json:"name"`
 		Icon     string         `json:"icon,omitempty"`
+		Repo     string         `json:"repo,omitempty"`
 		Archived bool           `json:"archived,omitempty"`
 		Open     int            `json:"open"`
 		Counts   map[string]int `json:"counts"`
 	}
 	out := []proj{}
 	for _, p := range ps {
-		out = append(out, proj{p.Key, p.Slug, p.Name, p.Icon, p.ArchivedAt != nil, p.Open, p.Counts})
+		out = append(out, proj{p.Key, p.Slug, p.Name, p.Icon, p.Repo, p.ArchivedAt != nil, p.Open, p.Counts})
 	}
 	return out, nil
 }
@@ -355,15 +356,20 @@ type createProjectIn struct {
 	Icon        string `json:"icon,omitempty" jsonschema:"icon name: target, clover, key, stack, candle, bars, board, plug, flag, tag, doc, cal, link, spark, home, cart or globe"`
 	Color       string `json:"color,omitempty" jsonschema:"hex color like #2D5CC9"`
 	Description string `json:"description,omitempty" jsonschema:"one line about the project"`
+	Repo        string `json:"repo,omitempty" jsonschema:"Git remote of the project's code: https://github.com/owner/name, git@host:owner/name or owner/name"`
 }
 
 func (t *tools) createProject(ctx context.Context, in createProjectIn) (any, error) {
 	p, err := t.svc.CreateProject(ctx, actor(ctx), service.ProjectInput{Name: in.Name, Key: in.Key, Slug: in.Slug, Icon: in.Icon,
-		Color: in.Color, Description: in.Description})
+		Color: in.Color, Description: in.Description, Repo: in.Repo})
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"key": p.Key, "slug": p.Slug, "name": p.Name, "icon": p.Icon, "color": p.Color}, nil
+	out := map[string]any{"key": p.Key, "slug": p.Slug, "name": p.Name, "icon": p.Icon, "color": p.Color}
+	if p.Repo != "" {
+		out["repo"] = p.Repo
+	}
+	return out, nil
 }
 
 type boardIn struct {

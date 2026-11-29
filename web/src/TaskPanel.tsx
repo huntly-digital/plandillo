@@ -23,6 +23,13 @@ const PRIORITIES: Record<string, { name: string; cls: string }> = {
 const BTN = 'inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-md border border-ln bg-sf px-3 text-sm font-medium text-tx no-underline hover:bg-sk disabled:cursor-default disabled:opacity-50'
 const BTN_PRI = 'inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-md border border-ink bg-ink px-3 text-sm font-medium text-inkt no-underline hover:opacity-90 disabled:cursor-default disabled:opacity-50'
 const HEAD_BTN = 'inline-flex size-8 items-center justify-center whitespace-nowrap rounded-md border border-transparent bg-transparent p-0 text-sm font-medium text-t2 hover:bg-sk hover:text-tx disabled:cursor-default disabled:opacity-50'
+/** A new Codex desktop chat in the project's repository with the task prefilled; the user sends it
+ * (codex://new, learn.chatgpt.com/docs/reference/commands). The prompt carries the card link, never a token. */
+function codexLink(repo: string, code: string) {
+  const prompt = tr('Возьми в работу задачу {code} из Plandillo ({url}). Прочитай именно её через Plandillo MCP: get_task с id {code}. Работай по skill plandillo и, начиная работу, переведи задачу в активный статус через move_tasks (обычно doing).',
+    { code, url: location.origin + workspacePath('/t/' + code) })
+  return `codex://new?prompt=${encodeURIComponent(prompt)}&originUrl=${encodeURIComponent(repo)}`
+}
 const CHIP = 'inline-flex h-[26px] items-center gap-[7px] rounded-[7px] px-2.5 text-[13px] font-medium'
 const PKBTN = 'inline-flex cursor-pointer rounded-[7px] bg-transparent p-0 hover:opacity-[.85]'
 const DOT = 'inline-block size-2 shrink-0 rounded-full'
@@ -157,6 +164,12 @@ function PanelBody({ code, mode, onClose }: { code: string; mode: 'drawer' | 'pa
         title={copied ? tr('Скопировано') : canShare ? tr('Поделиться ссылкой') : tr('Копировать ссылку')} onClick={shareLink}>
         <Icon name={copied ? 'check' : 'link'} size={16} sw={1.8} />
       </button>
+      {project?.repo && d && !d.deleted_at && (
+        <a className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm font-medium text-t2 no-underline hover:bg-sk hover:text-tx" href={codexLink(project.repo, d.code)}
+          aria-label={tr('Открыть в Codex')} title={tr('Новый чат в приложении Codex с этой задачей. Отправьте сообщение в Codex.')}>
+          <Icon name="spark" size={16} sw={1.8} /><span className="max-[640px]:hidden">{tr('Открыть в Codex')}</span>
+        </a>
+      )}
       {mode === 'drawer' && (
         <button type="button" className={HEAD_BTN} aria-label={tr('Открыть на всю страницу')} onClick={() => navigate(`/t/${d?.code ?? code}`)}>
           <Icon name="expand" size={16} sw={1.8} />

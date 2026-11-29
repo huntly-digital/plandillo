@@ -139,6 +139,8 @@ function General({ project, run }: { project: Project; run: Run }) {
   useEffect(() => setName(project.name), [project.name])
   useEffect(() => setKey(project.key), [project.key])
   useEffect(() => setDesc(project.description), [project.description])
+  const [repo, setRepo] = useState(project.repo)
+  useEffect(() => setRepo(project.repo), [project.repo])
   const patch = (b: Record<string, unknown>) => run(() => api.updateProject(project.id, b))
   return (
     <Panel id="general" title={tr('Основное')} hint={tr('Иконка и цвет видны в боковой панели, на карточках «Сегодня» и в поиске.')}>
@@ -182,6 +184,12 @@ function General({ project, run }: { project: Project; run: Run }) {
         <label className={LB}>{tr('Описание')}
           <textarea className={IN + ' h-auto resize-y py-[9px] leading-[1.5]'} rows={2} value={desc} onChange={(e) => setDesc(e.target.value)}
             onBlur={() => desc !== project.description && patch({ description: desc })} />
+        </label>
+        <label className={LB}>{tr('Репозиторий')}
+          <input className={IN + ' h-9 font-mono'} maxLength={200} spellCheck={false} placeholder="owner/name" value={repo} onChange={(e) => setRepo(e.target.value)}
+            onBlur={() => repo.trim() !== project.repo ? patch({ repo }).then((ok) => !ok && setRepo(project.repo)) : setRepo(project.repo)}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+          <span className={HINT}>{tr('Git-адрес кода: owner/name на GitHub, https://… или git@…. С ним в задачах появится кнопка «Открыть в Codex».')}</span>
         </label>
       </div>
     </Panel>

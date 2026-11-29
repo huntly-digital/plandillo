@@ -21,6 +21,7 @@ type Project struct {
 	Icon        string         `json:"icon"`
 	Color       string         `json:"color"`
 	Description string         `json:"description"`
+	Repo        string         `json:"repo"` // Git remote URL, or ""
 	Position    float64        `json:"position"`
 	ArchivedAt  *string        `json:"archived_at"`
 	DeletedAt   *string        `json:"deleted_at"`
@@ -98,12 +99,12 @@ type SearchHit struct {
 
 // ---- projects ----
 
-const projectCols = `id, slug, key, name, icon, color, description, position, archived_at, deleted_at, created_at, updated_at, icon_hash`
+const projectCols = `id, slug, key, name, icon, color, description, repo, position, archived_at, deleted_at, created_at, updated_at, icon_hash`
 
 func (t *Tx) scanProject(r interface{ Scan(...any) error }) (Project, error) {
 	var p Project
 	var hash string
-	err := r.Scan(&p.ID, &p.Slug, &p.Key, &p.Name, &p.Icon, &p.Color, &p.Description, &p.Position, &p.ArchivedAt, &p.DeletedAt, &p.CreatedAt, &p.UpdatedAt, &hash)
+	err := r.Scan(&p.ID, &p.Slug, &p.Key, &p.Name, &p.Icon, &p.Color, &p.Description, &p.Repo, &p.Position, &p.ArchivedAt, &p.DeletedAt, &p.CreatedAt, &p.UpdatedAt, &hash)
 	if hash != "" {
 		prefix := "/api"
 		if t.scopedURL {
@@ -247,8 +248,8 @@ func (t *Tx) InsertProject(p Project) (Project, error) {
 		return p, err
 	}
 	var id int64
-	err := t.tx.QueryRow(`INSERT INTO projects(workspace_id, slug, key, name, icon, color, description, position) VALUES (:workspace, ?,?,?,?,?,?,?) RETURNING id`,
-		p.Slug, p.Key, p.Name, p.Icon, p.Color, p.Description, max+1024).Scan(&id)
+	err := t.tx.QueryRow(`INSERT INTO projects(workspace_id, slug, key, name, icon, color, description, repo, position) VALUES (:workspace, ?,?,?,?,?,?,?,?) RETURNING id`,
+		p.Slug, p.Key, p.Name, p.Icon, p.Color, p.Description, p.Repo, max+1024).Scan(&id)
 	if err != nil {
 		return p, err
 	}
@@ -256,9 +257,9 @@ func (t *Tx) InsertProject(p Project) (Project, error) {
 }
 
 func (t *Tx) UpdateProject(p Project) error {
-	_, err := t.tx.Exec(`UPDATE projects SET key = ?, name = ?, icon = ?, color = ?, description = ?, position = ?, archived_at = ?, deleted_at = ?,
+	_, err := t.tx.Exec(`UPDATE projects SET key = ?, name = ?, icon = ?, color = ?, description = ?, repo = ?, position = ?, archived_at = ?, deleted_at = ?,
 		updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE workspace_id=:workspace AND id = ?`,
-		p.Key, p.Name, p.Icon, p.Color, p.Description, p.Position, p.ArchivedAt, p.DeletedAt, p.ID)
+		p.Key, p.Name, p.Icon, p.Color, p.Description, p.Repo, p.Position, p.ArchivedAt, p.DeletedAt, p.ID)
 	return err
 }
 

@@ -60,6 +60,8 @@ codex plugin marketplace add huntly-digital/plandillo
 codex plugin add plandillo@huntly-digital
 ```
 
+**Open a task in Codex.** Set the project's repository in **Project settings → General** (`owner/name` on GitHub, `https://…` or `git@…`; no credentials). Task cards of that project then show **Open in Codex**. It opens the Codex desktop app's documented [`codex://new` link](https://learn.chatgpt.com/docs/reference/commands) with `originUrl` set to the repository, so Codex picks the open workspace with that Git remote, and a prefilled message. The message names the task ID and the card link and asks the agent to read exactly that task with `get_task`, follow the `plandillo` skill and move the task to the active status with `move_tasks` when it starts. Codex does not send it on its own: check and send it yourself. The link needs the Codex app on this computer, with the repository open as a workspace and this board connected over MCP. Without the app the link does nothing.
+
 ### Claude Code plugin
 
 ```sh

@@ -170,6 +170,26 @@ func TestRESTErrorsAndStatusConflict(t *testing.T) {
 	}
 }
 
+// The project settings save the repository link through PATCH /api/projects/{id}; a bad link is a 400.
+func TestProjectRepoOverREST(t *testing.T) {
+	e := newEnv(t)
+	var p struct {
+		ID   int64
+		Repo string
+	}
+	res := do(t, "POST", e.srv.URL+"/api/projects", `{"name":"Code","repo":"acme/app"}`, nil)
+	if json.NewDecoder(res.Body).Decode(&p); res.StatusCode != 201 || p.Repo != "https://github.com/acme/app" {
+		t.Fatalf("create: %d %+v", res.StatusCode, p)
+	}
+	url := e.srv.URL + "/api/projects/" + id(p.ID)
+	if res := do(t, "PATCH", url, `{"repo":"git@github.com:acme/app.git"}`, nil); json.NewDecoder(res.Body).Decode(&p) != nil || p.Repo != "git@github.com:acme/app.git" {
+		t.Fatalf("update: %d %+v", res.StatusCode, p)
+	}
+	if res := do(t, "PATCH", url, `{"repo":"javascript:alert(1)"}`, nil); res.StatusCode != 400 {
+		t.Fatalf("a bad repo: %d, want 400", res.StatusCode)
+	}
+}
+
 func id(n int64) string { b, _ := json.Marshal(n); return string(b) }
 
 type authTransport struct{ token string }

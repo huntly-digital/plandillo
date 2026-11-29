@@ -7,6 +7,7 @@ CREATE TABLE projects (
   icon        TEXT NOT NULL DEFAULT 'board',
   color       TEXT NOT NULL DEFAULT '#2D5CC9',
   description TEXT NOT NULL DEFAULT '',
+  repo        TEXT NOT NULL DEFAULT '',
   task_seq    INTEGER NOT NULL DEFAULT 0,
   position    REAL NOT NULL,
   archived_at TEXT,

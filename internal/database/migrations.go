@@ -23,6 +23,7 @@ var migrations = []migration{
 	{2, "web push", func(tx *Tx) error { _, err := tx.Exec(tx.db.catalogDDL(pushDDL)); return err }},
 	{3, "task and page ids are never reused", autoincrementIDs},
 	{4, "task images", addTaskImages},
+	{5, "project repository link", addProjectRepo},
 }
 
 type migration struct {
@@ -265,5 +266,20 @@ func addTaskImages(tx *Tx) error {
 		ddl += "CREATE TRIGGER account_bytes AFTER INSERT OR UPDATE OR DELETE ON task_images FOR EACH ROW EXECUTE FUNCTION account_workspace_bytes();"
 	}
 	_, err := tx.Exec(ddl)
+	return err
+}
+
+// addProjectRepo adds the optional Git remote of a project, which "Open in Codex" passes on. A catalog without the
+// planner tables yet skips it: their baseline already has the column.
+func addProjectRepo(tx *Tx) error {
+	q := "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='projects')"
+	if tx.Postgres() {
+		q = "SELECT to_regclass('projects') IS NOT NULL"
+	}
+	var exists bool
+	if err := tx.QueryRow(q).Scan(&exists); err != nil || !exists {
+		return err
+	}
+	_, err := tx.Exec("ALTER TABLE projects ADD COLUMN repo TEXT NOT NULL DEFAULT ''")
 	return err
 }

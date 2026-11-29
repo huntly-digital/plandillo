@@ -8,7 +8,7 @@ import { wipeOfflineCache } from './offlineCache'
 export type Category = 'todo' | 'doing' | 'done'
 
 export type Project = {
-  id: number; slug: string; key: string; name: string; icon: string; icon_url?: string; color: string; description: string
+  id: number; slug: string; key: string; name: string; icon: string; icon_url?: string; color: string; description: string; repo: string
   position: number; archived_at: string | null; deleted_at: string | null; counts: Record<string, number>; open: number
 }
 export type Status = {
