@@ -210,6 +210,23 @@ func TestDetachCEO(t *testing.T) {
 		if created != 7 || m.CreatedAt != ceo.CreatedAt || m.ReportsTo != nil || !m.Active {
 			t.Fatalf("reattached: %+v, membership created_at %d", m, created)
 		}
+		// A reattached member starts without a manager.
+		if _, err := s.SetManager(bg, 1, wsB, dev.ID, &ceo.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.DetachAgent(bg, 1, wsB, dev.ID); err != nil {
+			t.Fatal(err)
+		}
+		if m := mustAttach(t, s, wsB, dev.ID); m.ReportsTo != nil {
+			t.Fatalf("reattached developer keeps a manager: %+v", m)
+		}
+		// The one-CEO rule also holds when the membership row already exists.
+		if err := s.DetachAgent(bg, 1, wsB, ceo.ID); err != nil {
+			t.Fatal(err)
+		}
+		mustAttach(t, s, wsB, mustAgent(t, s, "ceo", "Sam", nil).ID)
+		_, err := s.AttachAgent(bg, 1, wsB, ceo.ID)
+		wantErr(t, "reattach beside another CEO", err, ErrSecondCEO)
 		if team, err := s.Team(bg, 1, wsD); err != nil || team == nil || len(team) != 0 {
 			t.Fatalf("empty team: %#v, %v", team, err)
 		}
