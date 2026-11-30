@@ -101,6 +101,7 @@ CREATE TABLE workspace_agents(
  CHECK(reports_to IS NULL OR reports_to<>agent_id),
  FOREIGN KEY(owner_user_id,workspace_id) REFERENCES workspaces(owner_user_id,id) ON DELETE CASCADE,
  FOREIGN KEY(owner_user_id,agent_id) REFERENCES agents(owner_user_id,id) ON DELETE CASCADE,
+ -- No ON DELETE on purpose (SET NULL would also null workspace_id): deleting a profile must first clear reports_to that points to it.
  FOREIGN KEY(workspace_id,reports_to) REFERENCES workspace_agents(workspace_id,agent_id)
 );
 CREATE INDEX workspace_agents_agent ON workspace_agents(agent_id);

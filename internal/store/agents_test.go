@@ -122,6 +122,9 @@ func TestOneActiveCEO(t *testing.T) {
 		for i := range 8 {
 			ids = append(ids, mustAgent(t, s, "ceo", "CEO "+string(rune('a'+i)), nil).ID)
 		}
+		if s.db.Postgres {
+			s.db.SetPool(8) // contest the owner lock, as the production pool does
+		}
 		errs := make([]error, len(ids))
 		var wg sync.WaitGroup
 		for i, id := range ids {
