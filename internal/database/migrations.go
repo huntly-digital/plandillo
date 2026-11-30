@@ -25,6 +25,7 @@ var migrations = []migration{
 	{4, "task images", addTaskImages},
 	{5, "project repository link", addProjectRepo},
 	{6, "codex launches", addLaunchRequests},
+	{7, "workspace agents", func(tx *Tx) error { _, err := tx.Exec(tx.db.catalogDDL(agentsDDL)); return err }},
 }
 
 type migration struct {

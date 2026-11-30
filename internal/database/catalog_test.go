@@ -43,7 +43,8 @@ func eachEngine(t *testing.T, test func(t *testing.T, db *DB, tx *Tx)) {
 // oldCatalog is the catalog as it was before the numbered migrations (workspace slugs, web push).
 func oldCatalog(db *DB) string {
 	ddl := strings.Replace(strings.Replace(catalogDDL, " slug TEXT NOT NULL DEFAULT '',\n", "", 1), "CREATE UNIQUE INDEX workspaces_slug ON workspaces(owner_user_id,slug);\n", "", 1)
-	ddl = strings.Replace(ddl, pushDDL, "", 1) // migration 2
+	ddl = strings.Replace(ddl, pushDDL, "", 1)   // migration 2
+	ddl = strings.Replace(ddl, agentsDDL, "", 1) // migration 7
 	return db.catalogDDL(ddl)
 }
 
@@ -92,6 +93,66 @@ func testWorkspaceSlugs(t *testing.T, db *DB, tx *Tx) {
 	}
 	if _, err := tx.Exec("INSERT INTO workspaces(owner_user_id,name,slug,generation,created_at,updated_at) VALUES (1,'x','rabota','g6',0,0)"); err == nil {
 		t.Fatal("a duplicate slug of one owner was accepted")
+	}
+}
+
+func TestWorkspaceAgentsMigration(t *testing.T) { eachEngine(t, testWorkspaceAgentsMigration) }
+func testWorkspaceAgentsMigration(t *testing.T, db *DB, tx *Tx) {
+	// exec runs a statement under a savepoint, which keeps a PostgreSQL transaction usable after a rejected one.
+	exec := func(q string) error {
+		if _, err := tx.Exec("SAVEPOINT s"); err != nil {
+			t.Fatal(err)
+		}
+		_, err := tx.Exec(q)
+		if err != nil {
+			_, err2 := tx.Exec("ROLLBACK TO SAVEPOINT s")
+			if err2 != nil {
+				t.Fatal(err2)
+			}
+		}
+		return err
+	}
+	ok := func(q string) {
+		t.Helper()
+		if err := exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	bad := func(what, q string) {
+		t.Helper()
+		if exec(q) == nil {
+			t.Fatalf("accepted: %s", what)
+		}
+	}
+	if _, err := tx.Exec(oldCatalog(db)); err != nil {
+		t.Fatal(err)
+	}
+	ok("INSERT INTO users(username,name,role,created_at,updated_at) VALUES ('a','','user',0,0),('b','','user',0,0)")
+	ok("INSERT INTO workspaces(owner_user_id,name,generation,created_at,updated_at) VALUES (1,'w1','g1',0,0),(1,'w2','g2',0,0),(2,'w3','g3',0,0)")
+	if err := applyMigrations(tx, false); err != nil {
+		t.Fatal(err)
+	}
+	const cols = "owner_user_id,home_workspace_id,role,name,created_at,updated_at"
+	ok("INSERT INTO agents(id," + cols + ") VALUES (1,1,NULL,'ceo','C',0,0)")
+	ok("INSERT INTO agents(id," + cols + ") VALUES (2,1,1,'developer','D',0,0)")
+	const wa = "INSERT INTO workspace_agents(workspace_id,agent_id,owner_user_id,reports_to,created_at,updated_at) VALUES "
+	bad("a profile of another owner", wa+"(3,1,2,NULL,0,0)")
+	bad("a workspace of another owner", wa+"(3,1,1,NULL,0,0)")
+	ok(wa + "(1,1,1,NULL,0,0)")
+	ok(wa + "(1,2,1,1,0,0)")
+	bad("a second membership", wa+"(1,1,1,NULL,0,0)")
+	bad("a manager that is the agent itself", wa+"(2,2,1,2,0,0)")
+	bad("a manager outside the workspace", wa+"(2,2,1,1,0,0)")
+	ok("DELETE FROM workspaces WHERE id=1")
+	var members, agents, ceo int
+	if err := tx.QueryRow("SELECT (SELECT COUNT(*) FROM workspace_agents),(SELECT COUNT(*) FROM agents),(SELECT COUNT(*) FROM agents WHERE id=1)").Scan(&members, &agents, &ceo); err != nil {
+		t.Fatal(err)
+	}
+	if members != 0 || agents != 1 || ceo != 1 {
+		t.Fatalf("after deleting the workspace: %d memberships, %d agents, ceo %d; want 0, 1, 1", members, agents, ceo)
+	}
+	if got := appliedIDs(t, tx); got != allIDs() {
+		t.Fatalf("recorded %q, want %q", got, allIDs())
 	}
 }
 

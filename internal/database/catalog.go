@@ -49,7 +49,7 @@ CREATE TABLE workspaces(
 );
 CREATE INDEX workspaces_owner ON workspaces(owner_user_id,archived_at,id);
 CREATE UNIQUE INDEX workspaces_slug ON workspaces(owner_user_id,slug);
-` + pushDDL
+` + pushDDL + agentsDDL
 
 // Web Push (PLANDILLO_PUSH): the installation's VAPID key and one row per subscribed device. The device belongs
 // to the account that subscribed it last; workspace_id is where its morning reminder looks.
@@ -70,6 +70,40 @@ CREATE TABLE push_subscriptions(
  created_at INTEGER NOT NULL
 );
 CREATE INDEX push_subscriptions_user ON push_subscriptions(user_id);
+`
+
+// Agent profiles belong to an owner: a CEO (no home workspace) can join any of the owner's workspaces, a developer or
+// QA is tied to its home workspace. workspace_agents is the per-workspace team; the composite keys keep a profile and
+// its workspaces within one owner.
+const agentsDDL = `
+CREATE UNIQUE INDEX workspaces_owner_id ON workspaces(owner_user_id,id);
+CREATE TABLE agents(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ home_workspace_id INTEGER,
+ role TEXT NOT NULL CHECK(role IN ('ceo','developer','qa')),
+ name TEXT NOT NULL,
+ title TEXT NOT NULL DEFAULT '',
+ instructions TEXT NOT NULL DEFAULT '',
+ instructions_version INTEGER NOT NULL DEFAULT 1,
+ created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+ UNIQUE(owner_user_id,id),
+ FOREIGN KEY(owner_user_id,home_workspace_id) REFERENCES workspaces(owner_user_id,id) ON DELETE CASCADE
+);
+CREATE TABLE workspace_agents(
+ workspace_id INTEGER NOT NULL,
+ agent_id INTEGER NOT NULL,
+ owner_user_id INTEGER NOT NULL,
+ active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+ reports_to INTEGER,
+ created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+ PRIMARY KEY(workspace_id,agent_id),
+ CHECK(reports_to IS NULL OR reports_to<>agent_id),
+ FOREIGN KEY(owner_user_id,workspace_id) REFERENCES workspaces(owner_user_id,id) ON DELETE CASCADE,
+ FOREIGN KEY(owner_user_id,agent_id) REFERENCES agents(owner_user_id,id) ON DELETE CASCADE,
+ FOREIGN KEY(workspace_id,reports_to) REFERENCES workspace_agents(workspace_id,agent_id)
+);
+CREATE INDEX workspace_agents_agent ON workspace_agents(agent_id);
 `
 
 // Codes, access tokens and refresh tokens have independent lifetimes. Only their digests
