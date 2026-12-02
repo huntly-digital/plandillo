@@ -12,7 +12,8 @@ docker run -d --name plandillo --user "$(id -u):$(id -g)" --pull=always -p 127.0
 ```
 
 Open <http://localhost:7777>. The image includes the web UI, API and SQLite. `:latest` follows the published
-releases; pin one with its version, such as `:1.0.0` or `:1.0`. `:main` is the development image: GitHub Actions
+releases; pin one with its full version, such as `:1.0.0`. `:1.0` is a floating tag that follows the 1.0 patch releases.
+`:main` is the development image: GitHub Actions
 updates it after the SQLite and PostgreSQL checks pass on `main`, and `:sha-<full-commit-sha>` pins one of its builds.
 
 Before updating an older root-owned installation, stop the writer and verify a restorable copy of the complete data directory. Ensure the intended non-root service UID can open the database and create a backup on a disposable copy. Apply the verified ownership changes to the private Plandillo volume before switching images.
