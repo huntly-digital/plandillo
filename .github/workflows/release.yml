@@ -1,7 +1,7 @@
 name: Release
 
-# Push a tag like v0.1.0 to publish the server and plandillo-cli binaries, checksums, release notes, the Homebrew
-# cask and a Docker image. v0.x tags are the development releases; a suffix such as -rc.1 marks a pre-release.
+# Push a tag like v1.0.0 to publish the server and plandillo-cli binaries, checksums, release notes, the Homebrew
+# cask and a Docker image (also tagged :latest). A suffix such as -rc.1 marks a pre-release (no :latest).
 on:
   push:
     tags: ["v*"]
@@ -23,10 +23,16 @@ jobs:
         with:
           bun-version-file: web/package.json
       - run: make install web # the UI is embedded into the binary, so build it first
+      # docs/releases/<tag>.md becomes the release notes when it exists; otherwise GoReleaser writes the changelog.
+      - id: notes
+        env:
+          NOTES: docs/releases/${{ github.ref_name }}.md
+        run: |
+          if [ -f "$NOTES" ]; then echo "args=--release-notes=$NOTES" >> "$GITHUB_OUTPUT"; fi
       - uses: goreleaser/goreleaser-action@v7.3.0
         with:
           version: v2.20.3
-          args: release --clean
+          args: release --clean ${{ steps.notes.outputs.args }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Optional: without it the cask is not pushed to huntly-digital/homebrew-tap.

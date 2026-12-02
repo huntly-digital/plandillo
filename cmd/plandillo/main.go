@@ -249,7 +249,7 @@ func serve(ctx context.Context, cfg config.Config, h http.Handler) error {
 	if cfg.PostgresDSN != "" {
 		storage = "postgres"
 	}
-	slog.Info("Plandillo listening", "addr", cfg.Addr, "tls", cfg.TLSCert != "", "mode", mode, "storage", storage, "log_level", cfg.LogLevel.String())
+	slog.Info("Plandillo listening", "version", service.Version, "addr", cfg.Addr, "tls", cfg.TLSCert != "", "mode", mode, "storage", storage, "log_level", cfg.LogLevel.String())
 
 	select {
 	case err := <-errc:

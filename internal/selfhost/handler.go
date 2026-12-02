@@ -19,6 +19,7 @@ import (
 
 	"plandillo/internal/auth"
 	"plandillo/internal/httpapi"
+	"plandillo/internal/service"
 	"plandillo/internal/store"
 )
 
@@ -233,7 +234,7 @@ func (h *handler) me(w http.ResponseWriter, r *http.Request) {
 		if h.LocalID != 0 {
 			mode = "local"
 		}
-		writeJSON(w, 200, map[string]any{"mode": mode, "user": u})
+		writeJSON(w, 200, map[string]any{"mode": mode, "user": u, "version": service.Version})
 		return
 	}
 	n, err := h.Auth.UserCount()

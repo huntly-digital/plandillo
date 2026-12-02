@@ -106,7 +106,7 @@ For one person on one computer. There is no sign-in: anyone who can open `localh
 mkdir -p -m 700 data
 docker run -d --name plandillo --user "$(id -u):$(id -g)" --pull=always \
   -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" --restart unless-stopped \
-  ghcr.io/huntly-digital/plandillo:main
+  ghcr.io/huntly-digital/plandillo:latest
 ```
 
 Open <http://localhost:7777>, enter your name and create your first project. The board is stored in SQLite under `./data`, with a daily backup in `./data/backups`. The interface is available in English, Russian and Ukrainian. Then [connect your agent](#connecting-agents-mcp).
@@ -192,7 +192,7 @@ Terminal agents, scripts and CI can call the same tools with `plandillo-cli` (`p
 curl -fsSL https://plans.example.com/api/cli/install.sh | PLANDILLO_URL=https://plans.example.com sh
 ```
 
-(PowerShell: `install.ps1`). It downloads the latest release, checks its checksum and signs in to that board. `plandillo-cli skills update` keeps the agent skills in step with the CLI. Until 1.0 this installer is the supported method; Homebrew, Scoop, winget and Linux packages are planned for 1.0.
+(PowerShell: `install.ps1`). It downloads the latest release, checks its checksum and signs in to that board. `plandillo-cli skills update` keeps the agent skills in step with the CLI. This installer is the supported method; Homebrew, Scoop, winget and Linux packages are planned after 1.0.
 
 ## Documentation
 

@@ -367,6 +367,7 @@ function AppInfo() {
         <SettingsRow label={tr('Режим')} hint={me?.mode === 'selfhost' ? tr('Несколько пользователей, вход по паролю.') : tr('Один пользователь, без входа.')}>
           <span className="text-sm">{me?.mode === 'selfhost' ? tr('Свой сервер') : tr('Локально')}</span>
         </SettingsRow>
+        {me?.version && <SettingsRow label={tr('Версия')} hint={tr('Сборка Plandillo на этом сервере.')}><span className="font-mono text-sm">{me.version}</span></SettingsRow>}
         <SettingsRow label={tr('Интеграции')} hint={tr('MCP, Code Mode, токен и доступ для агентов.')}>
           <div><Link to="/integrations" className={btn}><Icon name="plug" size={15} />{tr('Открыть интеграции')}</Link></div>
         </SettingsRow>

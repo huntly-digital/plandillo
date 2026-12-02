@@ -68,7 +68,7 @@ func IsolatedHandler(svc *service.Service, loc *time.Location, runner *Runner) h
 }
 
 func WithEvaluator(svc *service.Service, loc *time.Location, execute evaluator) http.Handler {
-	s := mcp.NewServer(&mcp.Implementation{Name: "plandillo", Title: "Plandillo", Version: "1.0.0"}, &mcp.ServerOptions{Instructions: skills.Instructions()})
+	s := mcp.NewServer(&mcp.Implementation{Name: "plandillo", Title: "Plandillo", Version: service.Version}, &mcp.ServerOptions{Instructions: skills.Instructions()})
 	t := &tools{svc: svc, loc: loc}
 
 	add(s, "list_projects", t.listProjects)

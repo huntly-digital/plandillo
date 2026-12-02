@@ -258,6 +258,7 @@ export const MESSAGES: Record<string, [en: string, uk: string]> = {
   'Добавить HTML-документ': ['Add HTML document', 'Додати HTML-документ'],
   'HTML-документы': ['HTML documents', 'HTML-документи'],
   'Версия': ['Version', 'Версія'],
+  'Сборка Plandillo на этом сервере.': ['The Plandillo build running on this server.', 'Збірка Plandillo на цьому сервері.'],
   'Удалить все версии?': ['Delete all versions?', 'Видалити всі версії?'],
   'Загрузить HTML-файл': ['Upload HTML file', 'Завантажити HTML-файл'],
   'Исходный HTML': ['HTML source', 'Вихідний HTML'],

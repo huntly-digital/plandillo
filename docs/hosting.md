@@ -4,23 +4,24 @@
 
 Install [Docker](https://docs.docker.com/get-docker/) and run the following command from the directory where you want to keep your data.
 
-Start the newest tested build of `main` on Intel/AMD or ARM64:
+Start the latest release on Intel/AMD or ARM64:
 
 ```bash
 mkdir -p -m 700 data
-docker run -d --name plandillo --user "$(id -u):$(id -g)" --pull=always -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" --restart unless-stopped ghcr.io/huntly-digital/plandillo:main
+docker run -d --name plandillo --user "$(id -u):$(id -g)" --pull=always -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" --restart unless-stopped ghcr.io/huntly-digital/plandillo:latest
 ```
 
-Open <http://localhost:7777>. The image includes the web UI, API and SQLite. GitHub Actions updates
-`:main` after the SQLite and PostgreSQL checks pass. Use `:sha-<full-commit-sha>` to pin a particular main build,
-or `:latest` to follow tagged stable releases.
+Open <http://localhost:7777>. The image includes the web UI, API and SQLite. `:latest` follows the published
+releases; pin one with its full version, such as `:1.0.0`. `:1.0` is a floating tag that follows the 1.0 patch releases.
+`:main` is the development image: GitHub Actions
+updates it after the SQLite and PostgreSQL checks pass on `main`, and `:sha-<full-commit-sha>` pins one of its builds.
 
 Before updating an older root-owned installation, stop the writer and verify a restorable copy of the complete data directory. Ensure the intended non-root service UID can open the database and create a backup on a disposable copy. Apply the verified ownership changes to the private Plandillo volume before switching images.
 
 To update a container started with the command above, use the **same directory** and run:
 
 ```bash
-docker pull ghcr.io/huntly-digital/plandillo:main && docker stop plandillo && docker rm plandillo && docker run -d --name plandillo --user "$(id -u):$(id -g)" -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" --restart unless-stopped ghcr.io/huntly-digital/plandillo:main
+docker pull ghcr.io/huntly-digital/plandillo:latest && docker stop plandillo && docker rm plandillo && docker run -d --name plandillo --user "$(id -u):$(id -g)" -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" --restart unless-stopped ghcr.io/huntly-digital/plandillo:latest
 ```
 
 Or download a binary for Linux, macOS or Windows from the [releases page](https://github.com/huntly-digital/plandillo/releases)
