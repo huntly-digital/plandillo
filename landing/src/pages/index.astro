@@ -268,11 +268,11 @@ await codemode.write_page(&#123; project: "APP",
         <div class:list={[panel, 'min-h-[260px]']} role="tabpanel" id="p-cli" aria-labelledby="t-cli" hidden>
 <pre><span class="text-code-dim"># Install from your board: Integrations, Terminal</span>
 curl -fsSL $BOARD/api/cli/install.sh | PLANDILLO_URL=$BOARD sh
+<span class="text-code-dim"># or: brew install huntly-digital/tap/plandillo-cli</span>
 plandillo-cli move_tasks --ids '["APP-24"]' --status doing
 plandillo-cli add_note --task_id APP-24 \
 <span class="text-agent">  --body_md "The menu never closes"</span>
-plandillo-cli move_tasks --ids '["APP-24"]' --status done
-<span class="text-muted"># Homebrew, Scoop and winget are planned after 1.0</span></pre>
+plandillo-cli move_tasks --ids '["APP-24"]' --status done</pre>
         </div>
       </div>
     </div>

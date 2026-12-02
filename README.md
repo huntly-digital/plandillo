@@ -192,7 +192,14 @@ Terminal agents, scripts and CI can call the same tools with `plandillo-cli` (`p
 curl -fsSL https://plans.example.com/api/cli/install.sh | PLANDILLO_URL=https://plans.example.com sh
 ```
 
-(PowerShell: `install.ps1`). It downloads the latest release, checks its checksum and signs in to that board. `plandillo-cli skills update` keeps the agent skills in step with the CLI. This installer is the supported method; Homebrew, Scoop, winget and Linux packages are planned after 1.0.
+(PowerShell: `install.ps1`). It downloads the latest release, checks its checksum and signs in to that board. With Homebrew:
+
+```sh
+brew install huntly-digital/tap/plandillo-cli
+plandillo-cli login https://plans.example.com
+```
+
+`brew upgrade plandillo-cli` updates it. `plandillo-cli skills update` keeps the agent skills in step with the CLI. Scoop, winget and Linux packages are planned.
 
 ## Documentation
 
