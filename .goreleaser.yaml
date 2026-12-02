@@ -64,7 +64,8 @@ homebrew_casks:
     repository:
       owner: huntly-digital
       name: homebrew-tap
-      token: '{{ if isEnvSet "HOMEBREW_TAP_GITHUB_TOKEN" }}{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}{{ end }}'
+      # goreleaser accepts only a single {{ .Env.NAME }} here (no if/functions); without the token skip_upload below keeps it unread.
+      token: '{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}'
     # Without the tap token the cask is only written to dist/, so a release never fails on it.
     # With it, "auto" still keeps release candidates (v1.1.0-rc.1) out of the tap, so brew installs stable versions only.
     skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_GITHUB_TOKEN" }}auto{{ else }}true{{ end }}'
