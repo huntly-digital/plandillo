@@ -2,6 +2,26 @@
 
 Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: GoReleaser publishes the server and plandillo-cli binaries with checksums, and `publish-image.yml` pushes the Docker image as `:X.Y.Z`, `:X.Y` and `:latest`. When `docs/releases/vX.Y.Z.md` exists, it becomes the release notes. Without it, GoReleaser writes the changelog from commit subjects. A tag with a suffix such as `-rc.1` publishes a GitHub pre-release and an image tagged with that version only, without `:latest` or `:X.Y`.
 
+## Rehearse a release config change
+
+`goreleaser check` only validates the YAML. Template functions and token fields are evaluated at publish time, so v1.0.1 (`function "envOrDefault" not defined`) and v1.0.2 (`function "isEnvSet" not defined` in the tap token, which takes only a single `{{ .Env.NAME }}`) passed it and failed on the tag. The rehearsal runs the publish steps locally:
+
+```sh
+make release-rehearsal                                  # the working-tree .goreleaser.yaml
+git show v1.0.2:.goreleaser.yaml > /tmp/old.yaml
+make release-rehearsal CONFIG=/tmp/old.yaml             # any other config file
+```
+
+`scripts/release-rehearsal.sh` clones the committed `HEAD` into a temporary directory, tags it `v9.9.9-rc.1` and then `v9.9.9` there (this repository gets no tags), starts `scripts/fakegithub` on `127.0.0.1` and runs `goreleaser release --clean --skip=docker,sign` with GoReleaser v2.20.3 (installed into `bin/` on the first run; set `GORELEASER` to use another binary of that version). A temporary copy of the config points `github_urls` at the fake API; the real file is never edited. Tokens are dummies, and the `MACOS_*` secrets are unset, so notarization stays disabled through its own template. It fails when GoReleaser fails, when the pre-release pushes the cask to the tap, or when the stable tag does not push `Casks/plandillo-cli.rb` with its version. Expect about two minutes; the first run also builds GoReleaser.
+
+It covers the builds, archives, checksums, release notes, the GitHub release with its uploads and the Homebrew cask commit, with every template evaluated as in CI. It does not cover:
+
+- real token permissions: whether `HOMEBREW_TAP_GITHUB_TOKEN` can write to `huntly-digital/homebrew-tap`, or `GITHUB_TOKEN` can create the release;
+- `brew install` of the cask, signing and notarization with the Developer ID secrets;
+- the Docker image (`publish-image.yml`), the embedded UI (the rehearsal does not run `make web`), uncommitted code (only the config can come from the working tree).
+
+Never claim that a change to `.goreleaser.yaml` or the release workflow is verified without running the rehearsal on it and reading its `OK:` line. CI runs it (`release-rehearsal.yml`) when the config, the rehearsal files or `release.yml` change. Keep the GoReleaser version the same in `release.yml`, `ci.yml`, `release-rehearsal.yml` and the script; the script stops when `release.yml` differs.
+
 ## Write the next release
 
 1. Copy the template below to `docs/releases/vX.Y.Z.md`, in English. Check every claim against the code or the docs and leave out anything you cannot point to.
@@ -19,7 +39,7 @@ Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: GoReleaser publishe
    git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z
    ```
 
-To rehearse, push `vX.Y.Z-rc.1` first. It uses `docs/releases/vX.Y.Z-rc.1.md` if that file exists and the generated changelog otherwise. Delete the pre-release and its tag once the real release is out, if you want a clean list.
+To try a real release, push `vX.Y.Z-rc.1` first (it publishes a GitHub pre-release; the tap is skipped). It uses `docs/releases/vX.Y.Z-rc.1.md` if that file exists and the generated changelog otherwise. Delete the pre-release and its tag once the real release is out, if you want a clean list.
 
 ## Template
 

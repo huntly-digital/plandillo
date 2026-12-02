@@ -21,6 +21,7 @@ Go tests open a port on localhost. Run `make help` for every target:
 | `make dev-api` | Backend on `:7777` with a separate `./data/dev.db` |
 | `make dev-web` | Vite with hot reload (proxies `/api` to `:7777`) |
 | `make image`, `make rebuild`, `make stop`, `make logs` | Docker image and container |
+| `make release-rehearsal` | Runs GoReleaser against a fake GitHub API for an rc and a stable tag; see [Releases](../releases/README.md#rehearse-a-release-config-change) |
 | `make clean` | Removes `bin/` and the built frontend |
 
 To run the PostgreSQL integration tests locally, point `PLANDILLO_TEST_POSTGRES_DSN` at a disposable PostgreSQL server,
