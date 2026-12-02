@@ -31,6 +31,7 @@ type Config struct {
 	TLSCert        string     // optional certificate file: serve HTTPS (and so HTTP/2 to browsers) without a proxy
 	TLSKey         string     // its private key; both or neither
 	Push           bool       // PLANDILLO_PUSH=on: Web Push notifications, sent through the browsers' push services
+	UpdateCheck    bool       // PLANDILLO_UPDATE_CHECK=on (default): ask GitHub once a day for a newer release
 }
 
 func Load() (Config, error) {
@@ -73,6 +74,13 @@ func Load() (Config, error) {
 		c.Push = true
 	default:
 		return c, fmt.Errorf("PLANDILLO_PUSH: want on or off, got %q", v)
+	}
+	switch v := env("UPDATE_CHECK", "on"); v {
+	case "on":
+		c.UpdateCheck = true
+	case "off":
+	default:
+		return c, fmt.Errorf("PLANDILLO_UPDATE_CHECK: want on or off, got %q", v)
 	}
 	if (c.TLSCert == "") != (c.TLSKey == "") {
 		return c, fmt.Errorf("PLANDILLO_TLS_CERT and PLANDILLO_TLS_KEY must be set together")

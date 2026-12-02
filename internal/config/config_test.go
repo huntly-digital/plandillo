@@ -195,3 +195,17 @@ func TestPushIsOptIn(t *testing.T) {
 		t.Fatal("an unknown PLANDILLO_PUSH value must be refused")
 	}
 }
+
+func TestUpdateCheckCanBeTurnedOff(t *testing.T) {
+	if c, err := Load(); err != nil || !c.UpdateCheck {
+		t.Fatalf("the update check is on by default: %v %v", c.UpdateCheck, err)
+	}
+	t.Setenv("PLANDILLO_UPDATE_CHECK", "off")
+	if c, err := Load(); err != nil || c.UpdateCheck {
+		t.Fatalf("PLANDILLO_UPDATE_CHECK=off: %v %v", c.UpdateCheck, err)
+	}
+	t.Setenv("PLANDILLO_UPDATE_CHECK", "no")
+	if _, err := Load(); err == nil {
+		t.Fatal("an unknown PLANDILLO_UPDATE_CHECK value must be refused")
+	}
+}

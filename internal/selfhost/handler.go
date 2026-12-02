@@ -21,6 +21,7 @@ import (
 	"plandillo/internal/httpapi"
 	"plandillo/internal/service"
 	"plandillo/internal/store"
+	"plandillo/internal/update"
 )
 
 const (
@@ -40,6 +41,7 @@ type Options struct {
 	RunnerReady    func(context.Context) error
 	BackupDir      string                          // where SQLite snapshots live
 	Backup         func(time.Time) (string, error) // takes a snapshot now; nil when storage is PostgreSQL
+	Update         func() *update.Release          // newer release for the owner and administrators; nil when off
 }
 
 type handler struct {
@@ -234,7 +236,14 @@ func (h *handler) me(w http.ResponseWriter, r *http.Request) {
 		if h.LocalID != 0 {
 			mode = "local"
 		}
-		writeJSON(w, 200, map[string]any{"mode": mode, "user": u, "version": service.Version})
+		out := map[string]any{"mode": mode, "user": u, "version": service.Version}
+		// Only whoever can update the server hears about a new release.
+		if h.Update != nil && (h.LocalID != 0 || u.IsAdmin) {
+			if rel := h.Update(); rel != nil {
+				out["update"] = rel
+			}
+		}
+		writeJSON(w, 200, out)
 		return
 	}
 	n, err := h.Auth.UserCount()

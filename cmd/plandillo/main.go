@@ -24,6 +24,7 @@ import (
 	"plandillo/internal/selfhost"
 	"plandillo/internal/service"
 	"plandillo/internal/store"
+	"plandillo/internal/update"
 	"plandillo/internal/web"
 )
 
@@ -207,9 +208,15 @@ func runSelfHost(ctx context.Context, cfg config.Config) error {
 			return path, err
 		}
 	}
+	var updates *update.Checker
+	if cfg.UpdateCheck {
+		if updates = update.New(service.Version); updates != nil {
+			go updates.Run(ctx)
+		}
+	}
 	handler := selfhost.Handler(selfhost.Options{LocalID: localID,
 		TrustedProxies: proxies, Passkeys: sites, Auth: ad, WS: ws, Web: web.Handler(), AllowedHosts: cfg.AllowedHosts, RunnerReady: runner.Ready,
-		BackupDir: cfg.BackupDir, Backup: backup,
+		BackupDir: cfg.BackupDir, Backup: backup, Update: updates.Available,
 	})
 	return serve(ctx, cfg, accessLog(handler))
 }

@@ -3,7 +3,7 @@
 // Per-project settings stay in Settings.tsx (/<slug>/settings).
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { type Me, api, errText, fmtTime, useMe, useProfile } from './api'
+import { type Me, type ServerUpdate, api, errText, fmtTime, useMe, useProfile } from './api'
 import { AccountSecurity, ProfilePhoto } from './AccountSecurity'
 import { Icon } from './icons'
 import { LANGS, locale, setLang, tr, useLang } from './i18n'
@@ -349,6 +349,31 @@ function Appearance({ theme, onTheme }: { theme: ThemePref; onTheme: (t: ThemePr
   )
 }
 
+const PULL_IMAGE = 'docker pull ghcr.io/huntly-digital/plandillo:latest'
+
+/** A newer release than this server runs: what to do to update, the way this server was installed. */
+function UpdateRow({ update }: { update: ServerUpdate }) {
+  const [copied, setCopied] = useState(false)
+  const copy = () => void navigator.clipboard?.writeText(PULL_IMAGE).then(() => {
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }, () => {})
+  return (
+    <SettingsRow label={tr('Доступна версия {v}', { v: update.version })} hint={(update.docker
+      ? tr('Скачайте новый образ и перезапустите контейнер той же командой или docker compose up -d. Данные в /data останутся.')
+      : tr('Скачайте сборку для своей системы и замените ею файл plandillo, затем перезапустите сервер.'))
+      + ' ' + tr('Базу SQLite сервер сам копирует перед обновлением, PostgreSQL сохраните заранее через pg_dump.')}>
+      {update.docker && (
+        <div className="flex min-w-0 items-center gap-2">
+          <code className="min-w-0 grow truncate rounded-md bg-sk px-2 py-2 font-mono text-xs" title={PULL_IMAGE}>{PULL_IMAGE}</code>
+          <button type="button" className={btn} onClick={copy}><Icon name={copied ? 'check' : 'copy'} size={15} />{copied ? tr('Скопировано') : tr('Копировать')}</button>
+        </div>
+      )}
+      <div><a className={btn} href={update.url} target="_blank" rel="noopener noreferrer"><Icon name="download" size={15} />{update.docker ? tr('Что нового') : tr('Скачать и что нового')}</a></div>
+    </SettingsRow>
+  )
+}
+
 function AppInfo() {
   const me = useMe().data
   return (
@@ -368,6 +393,7 @@ function AppInfo() {
           <span className="text-sm">{me?.mode === 'selfhost' ? tr('Свой сервер') : tr('Локально')}</span>
         </SettingsRow>
         {me?.version && <SettingsRow label={tr('Версия')} hint={tr('Сборка Plandillo на этом сервере.')}><span className="font-mono text-sm">{me.version}</span></SettingsRow>}
+        {me?.update && <UpdateRow update={me.update} />}
         <SettingsRow label={tr('Интеграции')} hint={tr('MCP, Code Mode, токен и доступ для агентов.')}>
           <div><Link to="/integrations" className={btn}><Icon name="plug" size={15} />{tr('Открыть интеграции')}</Link></div>
         </SettingsRow>

@@ -2,6 +2,13 @@
 // {name} placeholders must stay as they are. "a|b|c" keys are plural forms (see plural() in i18n.ts): Russian and
 // Ukrainian take three forms (1, 2-4, 5+), English two (1, other). Add a key here whenever a new tr('…') appears.
 export const MESSAGES: Record<string, [en: string, uk: string]> = {
+  "Обновление {v}": ["Update {v}", "Оновлення {v}"],
+  "Доступна версия {v}": ["Version {v} is available", "Доступна версія {v}"],
+  "Скачайте новый образ и перезапустите контейнер той же командой или docker compose up -d. Данные в /data останутся.": ["Pull the new image and restart the container with the same command, or docker compose up -d. The data in /data stays.", "Завантажте новий образ і перезапустіть контейнер тією ж командою або docker compose up -d. Дані в /data залишаться."],
+  "Скачайте сборку для своей системы и замените ею файл plandillo, затем перезапустите сервер.": ["Download the build for your system, replace the plandillo file with it and restart the server.", "Завантажте збірку для своєї системи, замініть нею файл plandillo і перезапустіть сервер."],
+  "Базу SQLite сервер сам копирует перед обновлением, PostgreSQL сохраните заранее через pg_dump.": ["The server copies an SQLite database itself before it updates; back up PostgreSQL first with pg_dump.", "Базу SQLite сервер сам копіює перед оновленням, PostgreSQL збережіть заздалегідь через pg_dump."],
+  "Что нового": ["What’s new", "Що нового"],
+  "Скачать и что нового": ["Download and what’s new", "Завантажити й що нового"],
   "Доступна новая версия Plandillo": ["A new version of Plandillo is available", "Доступна нова версія Plandillo"],
   "Обновить": ["Update", "Оновити"],
   "Бэкапы": ["Backups", "Резервні копії"],

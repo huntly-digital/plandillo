@@ -23,6 +23,7 @@ import (
 	"plandillo/internal/mcpserver"
 	"plandillo/internal/service"
 	"plandillo/internal/testutil"
+	"plandillo/internal/update"
 )
 
 const (
@@ -38,15 +39,15 @@ type server struct {
 
 var hosts = []string{"localhost", "127.0.0.1"}
 
-func newServer(t *testing.T) *server {
+func newServer(t *testing.T, mods ...func(*Options)) *server {
 	return newServerWith(t, func(_ context.Context, svc *service.Service, bus *events.Bus) http.Handler {
 		return httpapi.Router(httpapi.Deps{Svc: svc, Bus: bus, AllowedHosts: hosts,
 			MCP: mcpserver.Handler(svc, time.UTC), Web: http.NotFoundHandler()})
-	})
+	}, mods...)
 }
 
 // newServerWith uses build for every user's router.
-func newServerWith(t *testing.T, build func(context.Context, *service.Service, *events.Bus) http.Handler) *server {
+func newServerWith(t *testing.T, build func(context.Context, *service.Service, *events.Bus) http.Handler, mods ...func(*Options)) *server {
 	t.Helper()
 	dir := t.TempDir()
 	var db *auth.DB
@@ -65,7 +66,11 @@ func newServerWith(t *testing.T, build func(context.Context, *service.Service, *
 	ws := NewWorkspaces(context.Background(), dir, time.UTC, build)
 	ws.UsePostgres(dsn)
 	t.Cleanup(ws.Close)
-	h := Handler(Options{Auth: db, WS: ws, Web: http.NotFoundHandler(), AllowedHosts: hosts, RunnerReady: func(context.Context) error { return nil }})
+	o := Options{Auth: db, WS: ws, Web: http.NotFoundHandler(), AllowedHosts: hosts, RunnerReady: func(context.Context) error { return nil }}
+	for _, mod := range mods {
+		mod(&o)
+	}
+	h := Handler(o)
 	return &server{t: t, h: h, db: db, ws: ws}
 }
 
@@ -247,6 +252,21 @@ func TestMeStates(t *testing.T) {
 	}
 	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &me) != nil || me.User.Username != "alice" || me.Mode != "selfhost" || me.Version != service.Version {
 		t.Fatalf("logged in: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A newer release is shown to administrators only: an ordinary user cannot update the server (PLD-190).
+func TestMeShowsUpdateToAdmins(t *testing.T) {
+	s := newServer(t, func(o *Options) {
+		o.Update = func() *update.Release { return &update.Release{Version: "9.9.9", URL: "https://github.com/x"} }
+	})
+	admin, _ := s.addUser("alice")
+	user, _ := s.addUser("bob")
+	if rec := s.do("GET", "/api/auth/me", "", admin, nil); !strings.Contains(rec.Body.String(), `"update":{"version":"9.9.9"`) {
+		t.Fatalf("admin: %d %s", rec.Code, rec.Body)
+	}
+	if rec := s.do("GET", "/api/auth/me", "", user, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), `"update"`) {
+		t.Fatalf("user sees the update: %d %s", rec.Code, rec.Body)
 	}
 }
 
