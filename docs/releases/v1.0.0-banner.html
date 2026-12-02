@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Source of v1.0.0-banner.png (top of the v1.0.0 release notes, 1280×560). Same assets and palette as
+     docs/brand/social-preview.html. Render from this folder:
+     Chrome --headless --hide-scrollbars --screenshot=v1.0.0-banner.png --window-size=1280,560 v1.0.0-banner.html -->
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Inter; font-weight: 400; src: url(../../landing/public/assets/fonts/inter-latin-400-normal.woff2); }
+  @font-face { font-family: Inter; font-weight: 600; src: url(../../landing/public/assets/fonts/inter-latin-600-normal.woff2); }
+  @font-face { font-family: Mono; src: url(../../landing/public/assets/fonts/jetbrains-mono-latin-400-normal.woff2); }
+  html, body { margin: 0; width: 1280px; height: 560px; overflow: hidden; }
+  body { position: relative; font-family: Inter, sans-serif; background: #120E19; color: #F7F3FE; }
+  body::before { content: ""; position: absolute; inset: 0;
+    background: radial-gradient(620px 420px at 82% 18%, #543099aa, transparent 70%); }
+  .shot { position: absolute; left: 660px; top: 96px; width: 880px; border-radius: 14px;
+    border: 1px solid #3A2F4D; box-shadow: 0 40px 80px #0009;
+    transform: perspective(1600px) rotateY(-14deg) rotateX(4deg); transform-origin: left center; }
+  .text { position: absolute; left: 80px; top: 84px; width: 560px; }
+  .logo { height: 44px; display: block; }
+  .tag { display: inline-block; margin-top: 44px; font: 16px Mono, monospace; color: #CEB7FF;
+    background: #1E1729; border: 1px solid #3A2F4D; padding: 6px 14px; border-radius: 999px; }
+  h1 { margin: 20px 0 0; font-size: 60px; line-height: 1.03; font-weight: 600; letter-spacing: -0.04em; }
+  h1 em { font-style: normal; color: #CEB7FF; }
+  p { margin: 22px 0 0; font-size: 22px; line-height: 1.45; color: #B9AECB; }
+</style>
+<img class="shot" src="../images/board-light.png" alt="">
+<div class="text">
+  <img class="logo" src="../../web/public/plandillo-inverse.svg" alt="Plandillo">
+  <span class="tag">v1.0.0 · first stable release</span>
+  <h1>A task board for you <em>and your AI agent.</em></h1>
+  <p>One board for you and Claude Code, Codex or any MCP client.</p>
+</div>
