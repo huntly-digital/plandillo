@@ -109,7 +109,7 @@ status is given by its key.
 
 | Read | Write |
 |---|---|
-| `list_projects`, `get_board`, `get_today`, `get_task`, `search`, `list_pages`, `read_page`, `read_html`, `read_image` (a screenshot or photo attached to a task, by an image ID from `get_task`) | `create_project`, `create_tasks` (up to 100 at a time, epics with subtasks via `ref`/`parent_ref`, idempotent by `external_id`), `update_task`, `move_tasks` (up to 100 IDs, unchanged tasks are skipped; closing an open issue needs `reason`), `add_note`, `report_issue`, `publish_html`, `write_page`, `append_to_page`, `carry_over`, `delete_tasks` (up to 100 IDs) |
+| `list_projects`, `get_board`, `get_today`, `get_task`, `search`, `list_pages`, `read_page`, `read_html`, `read_image` (a screenshot or photo attached to a task, by an image ID from `get_task`) | `create_project` (optionally with its own `statuses`), `set_statuses` (a project's columns in board order; a deleted status with tasks needs `move_to`), `create_tasks` (up to 100 at a time, epics with subtasks via `ref`/`parent_ref`, idempotent by `external_id`), `update_task`, `move_tasks` (up to 100 IDs, unchanged tasks are skipped; closing an open issue needs `reason`), `add_note`, `report_issue`, `publish_html`, `write_page`, `append_to_page`, `carry_over`, `delete_tasks` (up to 100 IDs) |
 
 - `read_image` returns the image as MCP image content after a one-line JSON header (`id`, `type`, `bytes`). It is a read
   tool, so a read-only agent can look at the screenshot of a bug. In Code Mode `codemode.read_image()` returns the header

@@ -77,6 +77,7 @@ func WithEvaluator(svc *service.Service, loc *time.Location, execute evaluator) 
 	add(s, "get_task", t.getTask)
 	add(s, "search", t.search)
 	add(s, "create_project", t.createProject)
+	add(s, "set_statuses", t.setStatuses)
 	add(s, "create_tasks", t.createTasks)
 	add(s, "update_task", t.updateTask)
 	add(s, "move_tasks", t.moveTasks)
@@ -342,27 +343,49 @@ func (t *tools) listProjects(ctx context.Context, in listProjectsIn) (any, error
 		Archived bool           `json:"archived,omitempty"`
 		Open     int            `json:"open"`
 		Counts   map[string]int `json:"counts"`
+		Statuses []cstatus      `json:"statuses"`
 	}
 	out := []proj{}
 	for _, p := range ps {
-		out = append(out, proj{p.Key, p.Slug, p.Name, p.Icon, p.Repo, p.ArchivedAt != nil, p.Open, p.Counts})
+		sts, err := t.svc.ListStatuses(ctx, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, proj{p.Key, p.Slug, p.Name, p.Icon, p.Repo, p.ArchivedAt != nil, p.Open, p.Counts, compactStatuses(sts)})
 	}
 	return out, nil
 }
 
+// cstatus is a status as the agent needs it: the key to write, the column name and whether it counts as done.
+type cstatus struct {
+	Key      string `json:"key"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Hidden   bool   `json:"hidden,omitempty"`
+}
+
+func compactStatuses(sts []store.Status) []cstatus {
+	out := make([]cstatus, 0, len(sts))
+	for _, st := range sts {
+		out = append(out, cstatus{st.Key, st.Name, st.Category, !st.ShowOnBoard})
+	}
+	return out
+}
+
 type createProjectIn struct {
-	Name        string `json:"name" jsonschema:"project name"`
-	Key         string `json:"key,omitempty" jsonschema:"2-5 characters, A-Z first, then A-Z or 0-9; task IDs look like KEY-07; derived from the name when omitted"`
-	Slug        string `json:"slug,omitempty" jsonschema:"short url id, a-z 0-9 and '-'"`
-	Icon        string `json:"icon,omitempty" jsonschema:"icon name: target, clover, key, stack, candle, bars, board, plug, flag, tag, doc, cal, link, spark, home, cart or globe"`
-	Color       string `json:"color,omitempty" jsonschema:"hex color like #2D5CC9"`
-	Description string `json:"description,omitempty" jsonschema:"one line about the project"`
-	Repo        string `json:"repo,omitempty" jsonschema:"Git remote of the project's code: https://github.com/owner/name, git@host:owner/name or owner/name"`
+	Name        string                `json:"name" jsonschema:"project name"`
+	Key         string                `json:"key,omitempty" jsonschema:"2-5 characters, A-Z first, then A-Z or 0-9; task IDs look like KEY-07; derived from the name when omitted"`
+	Slug        string                `json:"slug,omitempty" jsonschema:"short url id, a-z 0-9 and '-'"`
+	Icon        string                `json:"icon,omitempty" jsonschema:"icon name: target, clover, key, stack, candle, bars, board, plug, flag, tag, doc, cal, link, spark, home, cart or globe"`
+	Color       string                `json:"color,omitempty" jsonschema:"hex color like #2D5CC9"`
+	Description string                `json:"description,omitempty" jsonschema:"one line about the project"`
+	Repo        string                `json:"repo,omitempty" jsonschema:"Git remote of the project's code: https://github.com/owner/name, git@host:owner/name or owner/name"`
+	Statuses    []service.StatusInput `json:"statuses,omitempty" jsonschema:"board columns in order, replacing backlog, todo, doing, done; each needs key and name"`
 }
 
 func (t *tools) createProject(ctx context.Context, in createProjectIn) (any, error) {
 	p, err := t.svc.CreateProject(ctx, actor(ctx), service.ProjectInput{Name: in.Name, Key: in.Key, Slug: in.Slug, Icon: in.Icon,
-		Color: in.Color, Description: in.Description, Repo: in.Repo})
+		Color: in.Color, Description: in.Description, Repo: in.Repo, Statuses: in.Statuses})
 	if err != nil {
 		return nil, err
 	}
@@ -370,7 +393,32 @@ func (t *tools) createProject(ctx context.Context, in createProjectIn) (any, err
 	if p.Repo != "" {
 		out["repo"] = p.Repo
 	}
+	if len(in.Statuses) > 0 {
+		sts, err := t.svc.ListStatuses(ctx, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		out["statuses"] = compactStatuses(sts)
+	}
 	return out, nil
+}
+
+type setStatusesIn struct {
+	Project  string                `json:"project" jsonschema:"project key (TRK), slug or id"`
+	Statuses []service.StatusInput `json:"statuses" jsonschema:"every status the project keeps, in board order"`
+	MoveTo   map[string]string     `json:"move_to,omitempty" jsonschema:"for each deleted status that holds tasks: its key -> the listed status key that takes them"`
+}
+
+func (t *tools) setStatuses(ctx context.Context, in setStatusesIn) (any, error) {
+	p, err := t.svc.ResolveProject(ctx, in.Project)
+	if err != nil {
+		return nil, err
+	}
+	sts, err := t.svc.SetStatuses(ctx, actor(ctx), p.ID, in.Statuses, in.MoveTo)
+	if err != nil {
+		return nil, err
+	}
+	return compactStatuses(sts), nil
 }
 
 type boardIn struct {

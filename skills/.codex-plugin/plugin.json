@@ -1,6 +1,6 @@
 {
   "name": "plandillo",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Plan work, track findings and maintain a project wiki through Plandillo MCP or plandillo-cli.",
   "author": { "name": "Huntly Digital" },
   "repository": "https://github.com/huntly-digital/plandillo",

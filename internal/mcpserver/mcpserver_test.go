@@ -345,3 +345,29 @@ func TestProjectRepoOverMCP(t *testing.T) {
 		t.Fatalf("list_projects: %s", out)
 	}
 }
+
+// An agent sees each project's statuses and can replace them, moving the tasks of a deleted one (PLD-184).
+func TestStatusesOverMCP(t *testing.T) {
+	st, err := openTestStore(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	call := caller(t, Handler(service.New(st, events.NewBus(), time.UTC), time.UTC))
+	call("create_project", `{"name":"Tool","key":"CL"}`)
+	call("create_tasks", `{"tasks":[{"project":"CL","title":"a","status":"doing"}]}`)
+	if out := call("list_projects", `{}`); !strings.Contains(out, `{"key":"doing","name":"В работе","category":"doing"}`) {
+		t.Fatalf("list_projects: %s", out)
+	}
+	list := `[{"key":"backlog"},{"key":"internal","name":"Internal build","category":"doing"},{"key":"done","name":"Shipped"}]`
+	if out := call("set_statuses", `{"project":"CL","statuses":`+list+`}`); !strings.HasPrefix(out, "ERR status_in_use") {
+		t.Fatalf("delete without move_to: %s", out)
+	}
+	out := call("set_statuses", `{"project":"CL","statuses":`+list+`,"move_to":{"doing":"internal","todo":"backlog"}}`)
+	if out != `[{"key":"backlog","name":"Бэклог","category":"todo"},{"key":"internal","name":"Internal build","category":"doing"},{"key":"done","name":"Shipped","category":"done"}]` {
+		t.Fatalf("set_statuses: %s", out)
+	}
+	if out := call("get_task", `{"id":"CL-01"}`); !strings.Contains(out, `"status":"internal"`) {
+		t.Fatalf("task not moved: %s", out)
+	}
+}

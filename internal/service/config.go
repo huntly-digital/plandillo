@@ -59,55 +59,59 @@ func (s *Service) ListStatuses(ctx context.Context, projectID int64) (out []stor
 }
 
 type StatusInput struct {
-	Key         string `json:"key"`
-	Name        string `json:"name"`
-	Color       string `json:"color"`
-	Category    string `json:"category"`
-	ShowOnBoard *bool  `json:"show_on_board"`
+	Key         string `json:"key" jsonschema:"status key such as review; fixed once created, tasks and get_board use it"`
+	Name        string `json:"name,omitempty" jsonschema:"column name; required for a new status"`
+	Color       string `json:"color,omitempty" jsonschema:"bk, td, dg, dn or #rrggbb"`
+	Category    string `json:"category,omitempty" jsonschema:"todo, doing or done (done-category tasks count as finished); default todo for a new status"`
+	ShowOnBoard *bool  `json:"show_on_board,omitempty" jsonschema:"show the column on the board, default true"`
 }
 
 func (s *Service) CreateStatus(ctx context.Context, actor string, projectID int64, in StatusInput) (st store.Status, err error) {
 	err = s.projectOp(ctx, actor, projectID, "status_changed", func(o *op) error {
-		name := strings.TrimSpace(in.Name)
-		if name == "" {
-			return invalid("status name is required")
-		}
-		if in.Color == "" {
-			in.Color = "bk"
-		}
-		if err := checkStatusColor(in.Color); err != nil {
-			return err
-		}
-		if in.Category == "" {
-			in.Category = "todo"
-		}
-		if err := oneOf("category", in.Category, []string{"todo", "doing", "done"}); err != nil {
-			return err
-		}
-		key := in.Key
-		if key == "" {
-			key = slug.ASCII(name)
-		}
-		if key == "" {
-			key = "status"
-		}
-		base := key
-		for i := 2; ; i++ {
-			if _, err := o.tx.GetStatusByKey(projectID, key); errors.Is(err, store.ErrNotFound) {
-				break
-			} else if err != nil {
-				return err
-			}
-			if in.Key != "" {
-				return invalid("status key %q is taken", in.Key)
-			}
-			key = fmt.Sprintf("%s-%d", base, i)
-		}
-		show := in.ShowOnBoard == nil || *in.ShowOnBoard
-		st, err = o.tx.InsertStatus(store.Status{ProjectID: projectID, Key: key, Name: name, Color: in.Color, Category: in.Category, ShowOnBoard: show})
+		st, err = createStatus(o, projectID, in)
 		return err
 	})
 	return st, err
+}
+
+func createStatus(o *op, projectID int64, in StatusInput) (store.Status, error) {
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return store.Status{}, invalid("status name is required")
+	}
+	if in.Color == "" {
+		in.Color = "bk"
+	}
+	if err := checkStatusColor(in.Color); err != nil {
+		return store.Status{}, err
+	}
+	if in.Category == "" {
+		in.Category = "todo"
+	}
+	if err := oneOf("category", in.Category, []string{"todo", "doing", "done"}); err != nil {
+		return store.Status{}, err
+	}
+	key := in.Key
+	if key == "" {
+		key = slug.ASCII(name)
+	}
+	if key == "" {
+		key = "status"
+	}
+	base := key
+	for i := 2; ; i++ {
+		if _, err := o.tx.GetStatusByKey(projectID, key); errors.Is(err, store.ErrNotFound) {
+			break
+		} else if err != nil {
+			return store.Status{}, err
+		}
+		if in.Key != "" {
+			return store.Status{}, invalid("status key %q is taken", in.Key)
+		}
+		key = fmt.Sprintf("%s-%d", base, i)
+	}
+	show := in.ShowOnBoard == nil || *in.ShowOnBoard
+	return o.tx.InsertStatus(store.Status{ProjectID: projectID, Key: key, Name: name, Color: in.Color, Category: in.Category, ShowOnBoard: show})
 }
 
 type StatusPatch struct {
@@ -120,123 +124,216 @@ type StatusPatch struct {
 
 func (s *Service) UpdateStatus(ctx context.Context, actor string, id int64, in StatusPatch) (st store.Status, err error) {
 	err = s.write(ctx, actor, func(o *op) error {
-		if st, err = o.tx.GetStatus(id); err != nil {
-			return notFound("status %d not found", id)
-		}
-		old := st
-		if in.Name != nil {
-			if st.Name = strings.TrimSpace(*in.Name); st.Name == "" {
-				return invalid("status name is required")
-			}
-		}
-		if in.Color != nil {
-			if err := checkStatusColor(*in.Color); err != nil {
-				return err
-			}
-			st.Color = *in.Color
-		}
-		if in.Category != nil {
-			if err := oneOf("category", *in.Category, []string{"todo", "doing", "done"}); err != nil {
-				return err
-			}
-			st.Category = *in.Category
-		}
-		if in.ShowOnBoard != nil {
-			st.ShowOnBoard = *in.ShowOnBoard
-		}
-		if in.Position != nil {
-			st.Position = *in.Position
-		}
-		if err := o.tx.UpdateStatus(st); err != nil {
-			return err
-		}
-		// Tasks follow the category: entering "done" stamps done_at, leaving it clears it.
-		if (old.Category == "done") != (st.Category == "done") {
-			if err := o.tx.SetDoneForStatus(id, st.Category == "done"); err != nil {
-				return err
-			}
-		}
-		o.emit("status_changed", 0, st.ProjectID)
-		st, err = o.tx.GetStatus(id)
-		return err
-	})
-	return st, err
-}
-
-// DeleteStatus removes a status. A status that holds tasks (trash included) needs moveTo, the status that takes them.
-func (s *Service) DeleteStatus(ctx context.Context, actor string, id, moveTo int64) error {
-	return s.write(ctx, actor, func(o *op) error {
-		st, err := o.tx.GetStatus(id)
-		if err != nil {
-			return notFound("status %d not found", id)
-		}
-		all, err := o.tx.ListStatuses(st.ProjectID)
-		if err != nil {
-			return err
-		}
-		if len(all) < 2 {
-			return invalid("a project needs at least one status")
-		}
-		n, err := o.tx.CountTasksInStatus(id)
-		if err != nil {
-			return err
-		}
-		if n > 0 {
-			if moveTo == 0 {
-				return &Error{Code: "status_in_use", Message: fmt.Sprintf("status %q holds %d tasks: choose a status to move them to (move_to)", st.Name, n)}
-			}
-			to, err := o.tx.GetStatus(moveTo)
-			if err != nil || to.ProjectID != st.ProjectID || to.ID == id {
-				return invalid("move_to must be another status of the same project")
-			}
-			if to.Category == "done" && st.Category != "done" {
-				if k, err := o.tx.CountIssuesInStatus(id); err != nil {
-					return err
-				} else if k > 0 {
-					return invalid("status %q holds %d open issues: close each with a reason, or move the tasks to a status that is not done", st.Name, k)
-				}
-			}
-			if err := o.tx.MoveStatusTasks(id, to.ID, to.Category == "done"); err != nil {
-				return err
-			}
-		}
-		if err := o.tx.DeleteStatus(id); err != nil {
+		if st, err = updateStatus(o, id, in); err != nil {
 			return err
 		}
 		o.emit("status_changed", 0, st.ProjectID)
 		return nil
 	})
+	return st, err
+}
+
+func updateStatus(o *op, id int64, in StatusPatch) (store.Status, error) {
+	st, err := o.tx.GetStatus(id)
+	if err != nil {
+		return st, notFound("status %d not found", id)
+	}
+	old := st
+	if in.Name != nil {
+		if st.Name = strings.TrimSpace(*in.Name); st.Name == "" {
+			return st, invalid("status name is required")
+		}
+	}
+	if in.Color != nil {
+		if err := checkStatusColor(*in.Color); err != nil {
+			return st, err
+		}
+		st.Color = *in.Color
+	}
+	if in.Category != nil {
+		if err := oneOf("category", *in.Category, []string{"todo", "doing", "done"}); err != nil {
+			return st, err
+		}
+		st.Category = *in.Category
+	}
+	if in.ShowOnBoard != nil {
+		st.ShowOnBoard = *in.ShowOnBoard
+	}
+	if in.Position != nil {
+		st.Position = *in.Position
+	}
+	if err := o.tx.UpdateStatus(st); err != nil {
+		return st, err
+	}
+	// Tasks follow the category: entering "done" stamps done_at, leaving it clears it.
+	if (old.Category == "done") != (st.Category == "done") {
+		if err := o.tx.SetDoneForStatus(id, st.Category == "done"); err != nil {
+			return st, err
+		}
+	}
+	return o.tx.GetStatus(id)
+}
+
+// DeleteStatus removes a status. A status that holds tasks (trash included) needs moveTo, the status that takes them.
+func (s *Service) DeleteStatus(ctx context.Context, actor string, id, moveTo int64) error {
+	return s.write(ctx, actor, func(o *op) error {
+		projectID, err := deleteStatus(o, id, moveTo)
+		if err != nil {
+			return err
+		}
+		o.emit("status_changed", 0, projectID)
+		return nil
+	})
+}
+
+// deleteStatus returns the project of the deleted status.
+func deleteStatus(o *op, id, moveTo int64) (int64, error) {
+	st, err := o.tx.GetStatus(id)
+	if err != nil {
+		return 0, notFound("status %d not found", id)
+	}
+	all, err := o.tx.ListStatuses(st.ProjectID)
+	if err != nil {
+		return 0, err
+	}
+	if len(all) < 2 {
+		return 0, invalid("a project needs at least one status")
+	}
+	n, err := o.tx.CountTasksInStatus(id)
+	if err != nil {
+		return 0, err
+	}
+	if n > 0 {
+		if moveTo == 0 {
+			return 0, &Error{Code: "status_in_use", Message: fmt.Sprintf("status %q holds %d tasks: choose a status to move them to (move_to)", st.Name, n)}
+		}
+		to, err := o.tx.GetStatus(moveTo)
+		if err != nil || to.ProjectID != st.ProjectID || to.ID == id {
+			return 0, invalid("move_to must be another status of the same project")
+		}
+		if to.Category == "done" && st.Category != "done" {
+			if k, err := o.tx.CountIssuesInStatus(id); err != nil {
+				return 0, err
+			} else if k > 0 {
+				return 0, invalid("status %q holds %d open issues: close each with a reason, or move the tasks to a status that is not done", st.Name, k)
+			}
+		}
+		if err := o.tx.MoveStatusTasks(id, to.ID, to.Category == "done"); err != nil {
+			return 0, err
+		}
+	}
+	return st.ProjectID, o.tx.DeleteStatus(id)
 }
 
 // ReorderStatuses sets the column order; ids must be exactly the project's statuses.
 func (s *Service) ReorderStatuses(ctx context.Context, actor string, projectID int64, ids []int64) (out []store.Status, err error) {
 	err = s.projectOp(ctx, actor, projectID, "status_changed", func(o *op) error {
-		all, err := o.tx.ListStatuses(projectID)
-		if err != nil {
+		if err := reorderStatuses(o, projectID, ids); err != nil {
 			return err
-		}
-		byID := map[int64]store.Status{}
-		for _, st := range all {
-			byID[st.ID] = st
-		}
-		if len(ids) != len(all) {
-			return invalid("send every status of the project exactly once")
-		}
-		for i, id := range ids {
-			st, ok := byID[id]
-			if !ok {
-				return invalid("status %d does not belong to this project", id)
-			}
-			delete(byID, id)
-			st.Position = float64(i+1) * 1024
-			if err := o.tx.UpdateStatus(st); err != nil {
-				return err
-			}
 		}
 		out, err = o.tx.ListStatuses(projectID)
 		return err
 	})
 	return out, err
+}
+
+func reorderStatuses(o *op, projectID int64, ids []int64) error {
+	all, err := o.tx.ListStatuses(projectID)
+	if err != nil {
+		return err
+	}
+	byID := map[int64]store.Status{}
+	for _, st := range all {
+		byID[st.ID] = st
+	}
+	if len(ids) != len(all) {
+		return invalid("send every status of the project exactly once")
+	}
+	for i, id := range ids {
+		st, ok := byID[id]
+		if !ok {
+			return invalid("status %d does not belong to this project", id)
+		}
+		delete(byID, id)
+		st.Position = float64(i+1) * 1024
+		if err := o.tx.UpdateStatus(st); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SetStatuses makes the project's statuses exactly the list, in board order, in one transaction: a known key is
+// updated (empty fields stay), a new key is created, and a status left out is deleted, its tasks going to moveTo[key].
+func (s *Service) SetStatuses(ctx context.Context, actor string, projectID int64, list []StatusInput, moveTo map[string]string) (out []store.Status, err error) {
+	err = s.projectOp(ctx, actor, projectID, "status_changed", func(o *op) error {
+		out, err = setStatuses(o, projectID, list, moveTo)
+		return err
+	})
+	return out, err
+}
+
+func setStatuses(o *op, projectID int64, list []StatusInput, moveTo map[string]string) ([]store.Status, error) {
+	if len(list) == 0 {
+		return nil, invalid("a project needs at least one status")
+	}
+	old, err := o.tx.ListStatuses(projectID)
+	if err != nil {
+		return nil, err
+	}
+	byKey := map[string]store.Status{}
+	for _, st := range old {
+		byKey[st.Key] = st
+	}
+	kept := map[string]int64{}
+	ids := make([]int64, 0, len(list))
+	for _, in := range list {
+		if in.Key == "" {
+			return nil, invalid("every status needs a key")
+		}
+		if _, dup := kept[in.Key]; dup {
+			return nil, invalid("status key %q is listed twice", in.Key)
+		}
+		var st store.Status
+		if cur, ok := byKey[in.Key]; ok {
+			p := StatusPatch{ShowOnBoard: in.ShowOnBoard}
+			if in.Name != "" {
+				p.Name = &in.Name
+			}
+			if in.Color != "" {
+				p.Color = &in.Color
+			}
+			if in.Category != "" {
+				p.Category = &in.Category
+			}
+			st, err = updateStatus(o, cur.ID, p)
+		} else {
+			st, err = createStatus(o, projectID, in)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("status %q: %w", in.Key, err)
+		}
+		kept[in.Key] = st.ID
+		ids = append(ids, st.ID)
+	}
+	for _, st := range old {
+		if _, ok := kept[st.Key]; ok {
+			continue
+		}
+		var to int64
+		if k := moveTo[st.Key]; k != "" {
+			if to = kept[k]; to == 0 {
+				return nil, invalid("move_to %q: %q is not one of the listed statuses", st.Key, k)
+			}
+		}
+		if _, err := deleteStatus(o, st.ID, to); err != nil {
+			return nil, err
+		}
+	}
+	if err := reorderStatuses(o, projectID, ids); err != nil {
+		return nil, err
+	}
+	return o.tx.ListStatuses(projectID)
 }
 
 // ---- labels ----
