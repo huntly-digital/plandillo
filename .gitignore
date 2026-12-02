@@ -14,3 +14,5 @@ web/dist/
 .claude/launch.json
 .DS_Store
 /dist/
+# Local agent plans and specs (superpowers skills)
+docs/superpowers/
