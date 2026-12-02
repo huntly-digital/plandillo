@@ -72,7 +72,7 @@ func Router(d Deps) http.Handler {
 	r.Handle("/mcp", mcpOrApp)
 	r.Handle("/mcp/code", mcpOrApp)
 	r.Route("/api", func(r chi.Router) {
-		r.Get("/auth/me", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, map[string]string{"mode": "local"}) })
+		r.Get("/auth/me", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, map[string]string{"mode": "local", "version": service.Version}) })
 		r.Get("/projects", a.h(a.listProjects))
 		r.Post("/projects", a.h(a.createProject))
 		r.Get("/projects/{id}/icon", a.h(a.projectIcon))

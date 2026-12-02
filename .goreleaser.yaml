@@ -8,7 +8,7 @@ builds:
     binary: plandillo
     env: [CGO_ENABLED=0] # modernc SQLite is pure Go
     flags: [-trimpath]
-    ldflags: ["-s -w"]
+    ldflags: ["-s -w -X plandillo/internal/service.Version={{ .Version }}"]
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
 
@@ -80,7 +80,7 @@ homebrew_casks:
 checksum:
   name_template: checksums.txt
 
-# Tags such as v0.3.0-rc.1 are published as pre-releases; plain v0.x tags are the development releases.
+# Tags such as v1.1.0-rc.1 are published as pre-releases; plain vX.Y.Z tags are stable releases.
 release:
   prerelease: auto
 

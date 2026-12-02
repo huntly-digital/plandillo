@@ -508,7 +508,7 @@ func TestLocalMe(t *testing.T) {
 	req.RemoteAddr = "127.0.0.1:1234"
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"mode":"local"}` {
+	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"mode":"local","version":"dev"}` {
 		t.Fatalf("got %d %s", rec.Code, rec.Body)
 	}
 }

@@ -44,7 +44,7 @@ type codeIn struct {
 
 // codeServer is the /mcp/code server: one tool, `code`, whose calls go to tools (the classic server).
 func codeServer(svc *service.Service, tools *mcp.Server, execute evaluator) *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: "plandillo-code", Title: "Plandillo Code Mode", Version: "1.0.0"}, &mcp.ServerOptions{Instructions: skills.Instructions()})
+	s := mcp.NewServer(&mcp.Implementation{Name: "plandillo-code", Title: "Plandillo Code Mode", Version: service.Version}, &mcp.ServerOptions{Instructions: skills.Instructions()})
 	mcp.AddTool(s, &mcp.Tool{Name: "code", Description: codePreamble},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in codeIn) (*mcp.CallToolResult, any, error) {
 			sess, err := connect(ctx, tools)
@@ -94,7 +94,7 @@ func connect(ctx context.Context, s *mcp.Server) (*mcp.ClientSession, error) {
 	if _, err := s.Connect(ctx, st, nil); err != nil {
 		return nil, err
 	}
-	return mcp.NewClient(&mcp.Implementation{Name: actor(ctx), Version: "1.0.0"}, nil).Connect(ctx, ct, nil)
+	return mcp.NewClient(&mcp.Implementation{Name: actor(ctx), Version: service.Version}, nil).Connect(ctx, ct, nil)
 }
 
 // declare appends TypeScript declarations of the tools the classic server lists right now (so switched-off

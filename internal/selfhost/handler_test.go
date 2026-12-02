@@ -241,10 +241,11 @@ func TestMeStates(t *testing.T) {
 	}
 	rec = s.do("GET", "/api/auth/me", "", c, nil)
 	var me struct {
-		Mode string
-		User auth.User
+		Mode    string
+		User    auth.User
+		Version string
 	}
-	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &me) != nil || me.User.Username != "alice" || me.Mode != "selfhost" {
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &me) != nil || me.User.Username != "alice" || me.Mode != "selfhost" || me.Version != service.Version {
 		t.Fatalf("logged in: %d %s", rec.Code, rec.Body)
 	}
 }

@@ -23,6 +23,9 @@ import (
 	"plandillo/internal/store"
 )
 
+// Version is the server's release, set at build time: -ldflags "-X plandillo/internal/service.Version=v1.2.3".
+var Version = "dev"
+
 const (
 	ActorDenis  = "denis"
 	ActorClaude = "claude"
