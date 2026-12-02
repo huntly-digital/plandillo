@@ -12,6 +12,10 @@ permissions:
 jobs:
   binaries:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write # signs the build provenance below
+      attestations: write
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -43,6 +47,10 @@ jobs:
           MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
           MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
           MACOS_NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+      # Build provenance for every file in checksums.txt: gh attestation verify FILE --repo huntly-digital/plandillo
+      - uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt
 
   image:
     permissions:

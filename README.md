@@ -199,13 +199,14 @@ brew install huntly-digital/tap/plandillo-cli
 plandillo-cli login https://plans.example.com
 ```
 
-`brew upgrade plandillo-cli` updates it. `plandillo-cli skills update` keeps the agent skills in step with the CLI. Scoop, winget and Linux packages are planned.
+`brew upgrade plandillo-cli` updates it. `plandillo-cli skills update` keeps the agent skills in step with the CLI. Scoop, winget and Linux packages are planned. More in [the CLI guide](docs/cli.md).
 
 ## Documentation
 
 - [Using the planner](docs/planner.md) — plan your day, organize a project board, and keep notes and wiki pages alongside tasks.
 - [Installation and hosting](docs/hosting.md) — Docker, native binaries, configuration, updates and troubleshooting.
 - [Agent setup](docs/agents.md) — MCP and Code Mode, skills, plugins and the tool reference.
+- [plandillo-cli](docs/cli.md) — the board's tools from a shell, a script or CI: install, sign in, verify a download.
 
 ## Development
 
