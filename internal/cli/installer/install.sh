@@ -1,6 +1,6 @@
 #!/bin/sh
 # Plandillo: installs plandillo-cli from a GitHub release, checks its SHA-256 and signs it in to PLANDILLO_URL.
-# PLANDILLO_BIN_DIR picks the folder (default ~/.local/bin); PLANDILLO_CLI_VERSION pins a release such as 0.1.0.
+# PLANDILLO_BIN_DIR picks the folder (default ~/.local/bin); PLANDILLO_CLI_VERSION pins a release such as 1.0.0.
 set -eu
 repo=huntly-digital/plandillo
 board=${PLANDILLO_URL:-}
