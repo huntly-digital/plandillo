@@ -66,7 +66,8 @@ homebrew_casks:
       name: homebrew-tap
       token: '{{ envOrDefault "HOMEBREW_TAP_GITHUB_TOKEN" "" }}'
     # Without the tap token the cask is only written to dist/, so a release never fails on it.
-    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_GITHUB_TOKEN" }}false{{ else }}true{{ end }}'
+    # With it, "auto" still keeps release candidates (v1.1.0-rc.1) out of the tap, so brew installs stable versions only.
+    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_GITHUB_TOKEN" }}auto{{ else }}true{{ end }}'
     # An unsigned binary is quarantined by Gatekeeper; a notarized one needs no hook.
     hooks:
       post:
