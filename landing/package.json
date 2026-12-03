@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "4.3.5",
-    "@vercel/analytics": "2.0.1",
     "astro": "7.4.13",
     "tailwindcss": "4.3.5"
   }
