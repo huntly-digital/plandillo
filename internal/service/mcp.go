@@ -9,6 +9,7 @@ import (
 	"errors"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"plandillo/internal/store"
@@ -56,14 +57,19 @@ func randomToken() string {
 	if _, err := rand.Read(b); err != nil {
 		panic(err) // the OS entropy source failing is not recoverable
 	}
-	return "dkt_" + hex.EncodeToString(b)
+	return "plm_" + hex.EncodeToString(b) // tokens made before the rename start with dkt_ and keep working: lookup is by value
 }
 
+// maskToken keeps the token's own prefix (plm_, an older dkt_, none for a PLANDILLO_MCP_TOKEN without one) and its last four characters.
 func maskToken(t string) string {
-	if len(t) < 8 {
-		return "dkt_••••"
+	prefix := ""
+	if p, _, ok := strings.Cut(t, "_"); ok && len(p) <= 4 {
+		prefix = p + "_"
 	}
-	return "dkt_••••" + t[len(t)-4:]
+	if len(t) < 8 {
+		return prefix + "••••"
+	}
+	return prefix + "••••" + t[len(t)-4:]
 }
 
 // SetEnvToken makes PLANDILLO_MCP_TOKEN win over the stored token (and disables rotation in the UI).

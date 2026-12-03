@@ -415,7 +415,7 @@ func TestMCPTokenRotation(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&tok); err != nil {
 		t.Fatal(err)
 	}
-	if res.StatusCode != 200 || tok.Token == "" || tok.Token == e.token || !strings.HasPrefix(tok.Masked, "dkt_••••") {
+	if res.StatusCode != 200 || tok.Token == "" || tok.Token == e.token || !strings.HasPrefix(tok.Masked, "plm_••••") {
 		t.Fatalf("rotate: %d %+v", res.StatusCode, tok)
 	}
 	body := `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`

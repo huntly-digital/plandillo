@@ -589,7 +589,7 @@ func TestSearchGroups(t *testing.T) {
 func TestMCPSettingsAndCallLog(t *testing.T) {
 	s := newSvc(t)
 	tok, err := s.EnsureMCPSettings(ctx)
-	if err != nil || !strings.HasPrefix(tok, "dkt_") || len(tok) != 36 {
+	if err != nil || !strings.HasPrefix(tok, "plm_") || len(tok) != 36 {
 		t.Fatalf("generated token %q, %v", tok, err)
 	}
 	if again, _ := s.EnsureMCPSettings(ctx); again != "" {
@@ -1265,5 +1265,18 @@ func TestSetStatuses(t *testing.T) {
 	}
 	if sts, _ := s.ListStatuses(ctx, q.ID); len(sts) != 2 || sts[0].Key != "internal" || sts[1].Category != "done" {
 		t.Fatalf("project statuses: %+v", sts)
+	}
+}
+
+func TestMaskTokenKeepsItsPrefix(t *testing.T) {
+	for tok, want := range map[string]string{
+		"plm_0123456789abcdef0123456789abcdef": "plm_••••cdef",
+		"dkt_0123456789abcdef0123456789abcdef": "dkt_••••cdef", // made before the rename, still valid
+		"my-own-secret-from-env":               "••••-env",
+		"dkt_1":                                "dkt_••••",
+	} {
+		if got := maskToken(tok); got != want {
+			t.Errorf("maskToken(%q) = %q, want %q", tok, got, want)
+		}
 	}
 }

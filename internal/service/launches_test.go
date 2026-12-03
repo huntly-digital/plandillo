@@ -167,7 +167,7 @@ func TestRunnerTokenScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []string{"", mcpTok, tok + "x", "dkt_" + tok[4:]} {
+	for _, bad := range []string{"", mcpTok, tok + "x", "plm_" + tok[4:]} {
 		if _, err := s.ClaimLaunch(ctx, bad, RunnerClaim{Repos: []string{testRepo}}, 0); errCode(err) != "unauthorized" {
 			t.Fatalf("token %q: %v", bad, err)
 		}

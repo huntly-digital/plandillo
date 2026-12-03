@@ -4,7 +4,7 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: English, Russian or Ukrainian is fine. Please remove tokens (`dkt_…`) and passwords from anything you paste.
+      value: English, Russian or Ukrainian is fine. Please remove tokens (`plm_…`, `dkt_…`) and passwords from anything you paste.
   - type: textarea
     id: what
     attributes:
