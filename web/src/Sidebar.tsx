@@ -63,7 +63,7 @@ export function Sidebar({ path, view, overdue, settings, rail, mobileOpen, onClo
   ]
   const update = useMe().data?.update
   const more = [
-    ...(update ? [{ to: '/settings/app', label: tr('Обновление {v}', { v: update.version }), icon: 'download', on: false }] : []),
+    ...(update ? [{ to: '/settings/system', label: tr('Обновление {v}', { v: update.version }), icon: 'download', on: false }] : []),
     { to: '/integrations', label: tr('Интеграции'), icon: 'plug', n: apps.data?.length, dot: mcp.data?.check && !mcp.isError ? (mcp.data.online ? 'var(--dn)' : 'var(--rd)') : undefined, on: path === '/integrations' || path === '/mcp' },
     { to: '/trash', label: tr('Корзина'), icon: 'trash', n: (trash.data?.length ?? 0) + (trashP.data?.length ?? 0), on: path === '/trash' },
   ]

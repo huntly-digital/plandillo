@@ -32,11 +32,12 @@ const SECTIONS: Section[] = [
   { id: 'workspace', group: 'Пространство', label: 'Общие', icon: 'sliders', hint: 'Название, иконка и данные текущего пространства.' },
   { id: 'workspaces', group: 'Пространство', label: 'Все пространства', icon: 'stack', hint: 'Создавайте, открывайте и архивируйте пространства.' },
   { id: 'appearance', group: 'Это устройство', label: 'Оформление', icon: 'sun', hint: 'Тема, цвета, шрифт и язык. Сохраняется только на этом устройстве.' },
-  { id: 'app', group: 'Это устройство', label: 'Приложение', icon: 'monitor', hint: 'Установка на этом устройстве, адрес сервера и ссылки на проект.' },
+  { id: 'app', group: 'Это устройство', label: 'Приложение', icon: 'monitor', hint: 'Установка на этом устройстве, уведомления и ссылки на проект.' },
+  { id: 'system', group: 'Сервер', label: 'Система', icon: 'globe', hint: 'Версия и обновления Plandillo, режим и адрес сервера.' },
   { id: 'users', group: ADMIN, label: 'Пользователи', icon: 'list', hint: 'Регистрация, приглашения и учётные записи сервера.', when: admin },
   { id: 'backups', group: ADMIN, label: 'Бэкапы', icon: 'clock', hint: 'Копии базы данных сервера: создайте новую или скачайте готовую.', when: admin },
 ]
-const GROUPS = ['Аккаунт', 'Пространство', 'Это устройство', ADMIN]
+const GROUPS = ['Аккаунт', 'Пространство', 'Это устройство', 'Сервер', ADMIN]
 
 const nv = 'flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-tx no-underline hover:bg-sk '
 
@@ -154,6 +155,7 @@ export function SettingsPage({ section, theme, onTheme }: { section: string; the
       {s.id === 'workspaces' && <WorkspaceList />}
       {s.id === 'appearance' && <Appearance theme={theme} onTheme={onTheme} />}
       {s.id === 'app' && <AppInfo />}
+      {s.id === 'system' && <SystemInfo />}
       {s.id === 'backups' && !denied && <Backups />}
       {s.id === 'users' && !denied && me?.user && <Users me={me.user} inviting={inviting} onInvited={() => setInviting(false)} />}
     </div>
@@ -375,7 +377,6 @@ function UpdateRow({ update }: { update: ServerUpdate }) {
 }
 
 function AppInfo() {
-  const me = useMe().data
   return (
     <>
       <SettingsSection title={tr('Это устройство')}>
@@ -387,17 +388,6 @@ function AppInfo() {
         </SettingsRow>
       </SettingsSection>
       <Notifications />
-      <SettingsSection title={tr('Сервер')}>
-        <SettingsRow label={tr('Адрес')}><span className="font-mono text-sm">{location.host}</span></SettingsRow>
-        <SettingsRow label={tr('Режим')} hint={me?.mode === 'selfhost' ? tr('Несколько пользователей, вход по паролю.') : tr('Один пользователь, без входа.')}>
-          <span className="text-sm">{me?.mode === 'selfhost' ? tr('Свой сервер') : tr('Локально')}</span>
-        </SettingsRow>
-        {me?.version && <SettingsRow label={tr('Версия')} hint={tr('Сборка Plandillo на этом сервере.')}><span className="font-mono text-sm">{me.version}</span></SettingsRow>}
-        {me?.update && <UpdateRow update={me.update} />}
-        <SettingsRow label={tr('Интеграции')} hint={tr('MCP, Code Mode, токен и доступ для агентов.')}>
-          <div><Link to="/integrations" className={btn}><Icon name="plug" size={15} />{tr('Открыть интеграции')}</Link></div>
-        </SettingsRow>
-      </SettingsSection>
       <SettingsSection title={tr('Проект')}>
         <SettingsRow label={tr('Исходный код')}>
           <div><a className={btn} href="https://github.com/huntly-digital/plandillo" target="_blank" rel="noopener noreferrer"><Icon name="github" size={15} />GitHub</a></div>
@@ -407,6 +397,23 @@ function AppInfo() {
         </SettingsRow>
       </SettingsSection>
     </>
+  )
+}
+
+function SystemInfo() {
+  const me = useMe().data
+  return (
+    <SettingsSection title={tr('Сервер')}>
+      <SettingsRow label={tr('Адрес')}><span className="font-mono text-sm">{location.host}</span></SettingsRow>
+      <SettingsRow label={tr('Режим')} hint={me?.mode === 'selfhost' ? tr('Несколько пользователей, вход по паролю.') : tr('Один пользователь, без входа.')}>
+        <span className="text-sm">{me?.mode === 'selfhost' ? tr('Свой сервер') : tr('Локально')}</span>
+      </SettingsRow>
+      {me?.version && <SettingsRow label={tr('Версия')} hint={tr('Сборка Plandillo на этом сервере.')}><span className="font-mono text-sm">{me.version}</span></SettingsRow>}
+      {me?.update && <UpdateRow update={me.update} />}
+      <SettingsRow label={tr('Интеграции')} hint={tr('MCP, Code Mode, токен и доступ для агентов.')}>
+        <div><Link to="/integrations" className={btn}><Icon name="plug" size={15} />{tr('Открыть интеграции')}</Link></div>
+      </SettingsRow>
+    </SettingsSection>
   )
 }
 

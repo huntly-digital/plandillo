@@ -24,7 +24,7 @@ To update a container started with the command above, use the **same directory**
 docker pull ghcr.io/huntly-digital/plandillo:latest && docker stop plandillo && docker rm plandillo && docker run -d --name plandillo --user "$(id -u):$(id -g)" -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" --restart unless-stopped ghcr.io/huntly-digital/plandillo:latest
 ```
 
-A release build checks once a day whether a newer stable release is out. When one is, the owner (local mode) or the administrators (selfhost) see **Update** in the sidebar and the steps in **Settings → App**: the image to pull, or the release to download for a native binary. Ordinary users of a selfhost server are not told. The check is one request to `api.github.com` with the running version in its User-Agent and nothing else; development builds (`:main`, `dev`) skip it, and `PLANDILLO_UPDATE_CHECK=off` turns it off.
+A release build checks once a day whether a newer stable release is out. When one is, the owner (local mode) or the administrators (selfhost) see **Update** in the sidebar and the steps in **Settings → System**: the image to pull, or the release to download for a native binary. Ordinary users of a selfhost server are not told. The check is one request to `api.github.com` with the running version in its User-Agent and nothing else; development builds (`:main`, `dev`) skip it, and `PLANDILLO_UPDATE_CHECK=off` turns it off.
 
 Or download a binary for Linux, macOS or Windows from the [releases page](https://github.com/huntly-digital/plandillo/releases)
 and run it. The native binary listens on `127.0.0.1:7777` by default. Point
