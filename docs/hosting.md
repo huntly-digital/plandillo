@@ -63,7 +63,7 @@ On the first run with an empty database Plandillo asks for your name and a first
   (protection against DNS rebinding and CSRF).
 - Data lives in `./data/plandillo.db`. A backup (`VACUUM INTO`) is written at startup and once a day to `./data/backups`;
   the last 14 are kept. In selfhost mode an administrator can also make a copy on demand and download any copy in
-  **Settings → System → Backups**.
+  **Settings → Administration → Backups**.
 - Every start applies pending schema migrations on its own; the log names each one. Before migrating SQLite, the
   server writes `plandillo-before-migration-<time>.db` to the backup directory. Those copies are not rotated: delete
   them once the new version works. To roll back, stop the server and start the previous version on that copy.
