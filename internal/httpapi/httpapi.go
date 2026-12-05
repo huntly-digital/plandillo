@@ -42,10 +42,12 @@ type Deps struct {
 	Ctx context.Context
 	// SelfHost swaps the MCP self-check hints meant for the server operator for ones meant for a profile user.
 	SelfHost bool
+	// Desktop swaps them for ones meant for the user of the desktop application, whose server runs inside the app.
+	Desktop bool
 }
 
 func Router(d Deps) http.Handler {
-	a := &api{svc: d.Svc, bus: d.Bus, mcp: d.MCP, selfAddr: d.SelfAddr, hosts: d.AllowedHosts, selfHost: d.SelfHost, onDemandCheck: d.OnDemandCheck}
+	a := &api{svc: d.Svc, bus: d.Bus, mcp: d.MCP, selfAddr: d.SelfAddr, hosts: d.AllowedHosts, selfHost: d.SelfHost, desktop: d.Desktop, onDemandCheck: d.OnDemandCheck}
 	if d.SelfAddr != "" && !d.OnDemandCheck {
 		ctx := d.Ctx
 		if ctx == nil {
@@ -72,7 +74,9 @@ func Router(d Deps) http.Handler {
 	r.Handle("/mcp", mcpOrApp)
 	r.Handle("/mcp/code", mcpOrApp)
 	r.Route("/api", func(r chi.Router) {
-		r.Get("/auth/me", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, map[string]string{"mode": "local"}) })
+		r.Get("/auth/me", func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, 200, map[string]string{"mode": "local", "version": service.Version})
+		})
 		r.Get("/projects", a.h(a.listProjects))
 		r.Post("/projects", a.h(a.createProject))
 		r.Get("/projects/{id}/icon", a.h(a.projectIcon))
@@ -303,6 +307,7 @@ type api struct {
 	selfAddr      string
 	hosts         []string
 	selfHost      bool
+	desktop       bool
 	last          lastCheck
 }
 

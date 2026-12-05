@@ -87,7 +87,7 @@ export function Mcp() {
   const online = !!st?.online
   const failed = result?.checks.filter((c) => !c.ok).length ?? 0
   const enabled = s?.tools.filter((t) => t.enabled).length ?? 0
-  const masked = s?.token_masked ?? 'dkt_••••'
+  const masked = s?.token_masked ?? 'plm_••••'
   const shownToken = token ?? masked
   const kind = new Map(s?.tools.map((t) => [t.name, t.group]))
   const errCount = errors.data ? (errors.data.length >= ERR_MAX ? ERR_MAX + '+' : String(errors.data.length)) : '—'

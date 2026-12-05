@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Source of product-hunt-1-hero.png (Product Hunt gallery slide, 1270×760).
+     Render: Chrome --headless --force-device-scale-factor=2 --screenshot=product-hunt-1-hero.png --window-size=1270,760 product-hunt-1-hero.html -->
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Inter;font-weight:400;src:url(../../landing/public/assets/fonts/inter-latin-400-normal.woff2)}
+@font-face{font-family:Inter;font-weight:600;src:url(../../landing/public/assets/fonts/inter-latin-600-normal.woff2)}
+@font-face{font-family:Mono;src:url(../../landing/public/assets/fonts/jetbrains-mono-latin-400-normal.woff2)}
+html,body{margin:0;width:1270px;height:760px;overflow:hidden}
+body{position:relative;font-family:Inter,sans-serif;background:#120E19;color:#F7F3FE}
+body::before{content:"";position:absolute;inset:0;background:radial-gradient(640px 460px at 85% 20%,#543099aa,transparent 70%)}
+.shot{position:absolute;left:640px;top:150px;width:940px;border-radius:14px;border:1px solid #3A2F4D;box-shadow:0 40px 80px #0009;transform:perspective(1600px) rotateY(-14deg) rotateX(4deg);transform-origin:left center}
+.text{position:absolute;left:80px;top:130px;width:540px}
+.logo{height:44px;display:block}
+h1{margin:64px 0 0;font-size:58px;line-height:1.03;font-weight:600;letter-spacing:-.04em}
+h1 em{font-style:normal;color:#CEB7FF}
+p{margin:26px 0 0;font-size:23px;line-height:1.45;color:#B9AECB}
+code{position:absolute;left:80px;bottom:90px;font:16px Mono,monospace;color:#CEB7FF;background:#1E1729;border:1px solid #3A2F4D;padding:12px 18px;border-radius:10px}
+</style>
+<img class="shot" src="../images/mcp-dark.png" alt="">
+<div class="text"><img class="logo" src="../../web/public/plandillo-inverse.svg" alt="Plandillo"><h1>A task board for you <em>and your AI agent.</em></h1><p>Claude Code, Codex or any MCP client works the same board you do.</p></div>
+<code>$ docker run ghcr.io/huntly-digital/plandillo:latest</code>

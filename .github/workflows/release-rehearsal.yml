@@ -1,0 +1,46 @@
+name: Release rehearsal
+
+# `goreleaser check` accepts configs that fail at publish time (v1.0.1, v1.0.2), so a change to the release
+# config runs a full release against a fake GitHub API on localhost. Nothing is published. See docs/releases/README.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".goreleaser.yaml"
+      - "scripts/release-rehearsal.sh"
+      - "scripts/fakegithub/**"
+      - ".github/workflows/release-rehearsal.yml"
+      - ".github/workflows/release.yml" # the script fails when release.yml moves to another GoReleaser version
+  pull_request:
+    paths:
+      - ".goreleaser.yaml"
+      - "scripts/release-rehearsal.sh"
+      - "scripts/fakegithub/**"
+      - ".github/workflows/release-rehearsal.yml"
+      - ".github/workflows/release.yml" # the script fails when release.yml moves to another GoReleaser version
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0 # the changelog is built from commit history, as in release.yml
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v7.3.0
+        with:
+          version: v2.20.3
+          install-only: true
+      - run: make release-rehearsal
+        env:
+          GORELEASER: goreleaser

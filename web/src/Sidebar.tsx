@@ -5,7 +5,7 @@ import { WorkspaceSwitcher } from './Workspaces'
 import { SettingsNav, UserMenu } from './SettingsPage'
 import { type ReactNode, useEffect } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { type Project, type View, api, useAttention, useProjects } from './api'
+import { type Project, type View, api, useAttention, useMe, useProjects } from './api'
 import { Icon, ProjectTile } from './icons'
 import { PlandilloLogo } from './PlandilloLogo'
 import { tr } from './i18n'
@@ -61,7 +61,9 @@ export function Sidebar({ path, view, overdue, settings, rail, mobileOpen, onClo
     { to: '/attention', label: tr('Требует внимания'), icon: 'flag', n: attention.data?.length, on: path === '/attention' },
     { to: '/?focus=overdue', label: tr('Просрочено'), icon: 'clock', n: today.data?.overdue.length, on: overdue, alert: true },
   ]
+  const update = useMe().data?.update
   const more = [
+    ...(update ? [{ to: '/settings/system', label: tr('Обновление {v}', { v: update.version }), icon: 'download', on: false }] : []),
     { to: '/integrations', label: tr('Интеграции'), icon: 'plug', n: apps.data?.length, dot: mcp.data?.check && !mcp.isError ? (mcp.data.online ? 'var(--dn)' : 'var(--rd)') : undefined, on: path === '/integrations' || path === '/mcp' },
     { to: '/trash', label: tr('Корзина'), icon: 'trash', n: (trash.data?.length ?? 0) + (trashP.data?.length ?? 0), on: path === '/trash' },
   ]

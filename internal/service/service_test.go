@@ -589,7 +589,7 @@ func TestSearchGroups(t *testing.T) {
 func TestMCPSettingsAndCallLog(t *testing.T) {
 	s := newSvc(t)
 	tok, err := s.EnsureMCPSettings(ctx)
-	if err != nil || !strings.HasPrefix(tok, "dkt_") || len(tok) != 36 {
+	if err != nil || !strings.HasPrefix(tok, "plm_") || len(tok) != 36 {
 		t.Fatalf("generated token %q, %v", tok, err)
 	}
 	if again, _ := s.EnsureMCPSettings(ctx); again != "" {
@@ -1210,5 +1210,73 @@ func TestProjectRepo(t *testing.T) {
 	}
 	if p, err = s.GetProject(ctx, p.ID); err != nil || p.Repo != "https://github.com/acme/plandillo" {
 		t.Fatalf("stored repo %q, %v", p.Repo, err)
+	}
+}
+
+// SetStatuses renames, adds, orders and deletes in one transaction; a failure leaves the statuses as they were (PLD-184).
+func TestSetStatuses(t *testing.T) {
+	s := newSvc(t)
+	p := mustProject(t, s, "p")
+	x := mustTasks(t, s, ActorDenis, NewTask{Project: "p", Title: "t", Status: "doing"})[0]
+	keys := func() string {
+		sts, _ := s.ListStatuses(ctx, p.ID)
+		var out []string
+		for _, st := range sts {
+			out = append(out, st.Key+":"+st.Name+":"+st.Category)
+		}
+		return strings.Join(out, " ")
+	}
+	before := keys()
+
+	// doing holds a task: without move_to nothing changes, not even the rename and the new status.
+	list := []StatusInput{{Key: "todo", Name: "Next"}, {Key: "review", Name: "Review", Category: "doing"}, {Key: "done"}}
+	_, err := s.SetStatuses(ctx, ActorDenis, p.ID, list, nil)
+	var se *Error
+	if !errors.As(err, &se) || se.Code != "status_in_use" {
+		t.Fatalf("deleting doing with a task: %v, want status_in_use", err)
+	}
+	if keys() != before {
+		t.Fatalf("a failed call changed statuses: %s", keys())
+	}
+	if _, err := s.SetStatuses(ctx, ActorDenis, p.ID, list, map[string]string{"doing": "nope"}); err == nil {
+		t.Fatal("move_to an unlisted key was accepted")
+	}
+	if _, err := s.SetStatuses(ctx, ActorDenis, p.ID, []StatusInput{{Key: "todo"}, {Key: "todo"}}, nil); err == nil {
+		t.Fatal("a key listed twice was accepted")
+	}
+	if _, err := s.SetStatuses(ctx, ActorDenis, p.ID, []StatusInput{{Key: "new"}}, nil); err == nil {
+		t.Fatal("a new status without a name was accepted")
+	}
+
+	if _, err := s.SetStatuses(ctx, ActorDenis, p.ID, list, map[string]string{"doing": "review"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := keys(), "todo:Next:todo review:Review:doing done:Готово:done"; got != want {
+		t.Fatalf("statuses %q, want %q", got, want)
+	}
+	if d, _ := s.GetTask(ctx, id(x.ID), 1); d.Status != "review" {
+		t.Fatalf("task moved to %q, want review", d.Status)
+	}
+
+	// A new project can start with its own statuses.
+	q, err := s.CreateProject(ctx, ActorDenis, ProjectInput{Name: "q", Slug: "q", Statuses: []StatusInput{{Key: "internal", Name: "Internal"}, {Key: "public", Name: "Public", Category: "done"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sts, _ := s.ListStatuses(ctx, q.ID); len(sts) != 2 || sts[0].Key != "internal" || sts[1].Category != "done" {
+		t.Fatalf("project statuses: %+v", sts)
+	}
+}
+
+func TestMaskTokenKeepsItsPrefix(t *testing.T) {
+	for tok, want := range map[string]string{
+		"plm_0123456789abcdef0123456789abcdef": "plm_••••cdef",
+		"dkt_0123456789abcdef0123456789abcdef": "dkt_••••cdef", // made before the rename, still valid
+		"my-own-secret-from-env":               "••••-env",
+		"dkt_1":                                "dkt_••••",
+	} {
+		if got := maskToken(tok); got != want {
+			t.Errorf("maskToken(%q) = %q, want %q", tok, got, want)
+		}
 	}
 }

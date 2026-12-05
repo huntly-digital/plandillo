@@ -268,11 +268,11 @@ await codemode.write_page(&#123; project: "APP",
         <div class:list={[panel, 'min-h-[260px]']} role="tabpanel" id="p-cli" aria-labelledby="t-cli" hidden>
 <pre><span class="text-code-dim"># Install from your board: Integrations, Terminal</span>
 curl -fsSL $BOARD/api/cli/install.sh | PLANDILLO_URL=$BOARD sh
+<span class="text-code-dim"># or: brew install huntly-digital/tap/plandillo-cli</span>
 plandillo-cli move_tasks --ids '["APP-24"]' --status doing
 plandillo-cli add_note --task_id APP-24 \
 <span class="text-agent">  --body_md "The menu never closes"</span>
-plandillo-cli move_tasks --ids '["APP-24"]' --status done
-<span class="text-muted"># Homebrew, Scoop and winget are planned for 1.0</span></pre>
+plandillo-cli move_tasks --ids '["APP-24"]' --status done</pre>
         </div>
       </div>
     </div>
@@ -361,21 +361,21 @@ plandillo-cli move_tasks --ids '["APP-24"]' --status done
           <button type="button" class="h-9 cursor-pointer rounded-lg border border-line-3 bg-chip px-3.5 text-[13px] font-medium text-ink max-xs:h-11" data-copy data-cta="selfhost-copy" hidden>Copy</button>
         </div>
         <!-- Keep these commands in sync with docs/hosting.md (Quick start, PostgreSQL storage). -->
-        <div class:list={[panel, 'min-h-[180px]']} role="tabpanel" id="p-docker" aria-labelledby="t-docker" data-command={'mkdir -p -m 700 data && docker run -d --name plandillo --user "$(id -u):$(id -g)" --pull=always -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" --restart unless-stopped ghcr.io/huntly-digital/plandillo:main'}>
+        <div class:list={[panel, 'min-h-[180px]']} role="tabpanel" id="p-docker" aria-labelledby="t-docker" data-command={'mkdir -p -m 700 data && docker run -d --name plandillo --user "$(id -u):$(id -g)" --pull=always -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" --restart unless-stopped ghcr.io/huntly-digital/plandillo:latest'}>
 <pre>$ mkdir -p -m 700 data && docker run -d --name plandillo \
     --user "$(id -u):$(id -g)" --pull=always \
     -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" \
     --restart unless-stopped \
-    ghcr.io/huntly-digital/plandillo:main
+    ghcr.io/huntly-digital/plandillo:latest
 <span class="text-code-dim"># open localhost:7777, data is stored in SQLite</span></pre>
         </div>
-        <div class:list={[panel, 'min-h-[180px]']} role="tabpanel" id="p-pg" aria-labelledby="t-pg" hidden data-command="docker run -d --name plandillo --pull=always -p 127.0.0.1:7777:7777 -e PLANDILLO_MODE=selfhost -e PLANDILLO_POSTGRES_DSN='postgres://plandillo:pass@db/plandillo' --restart unless-stopped ghcr.io/huntly-digital/plandillo:main">
+        <div class:list={[panel, 'min-h-[180px]']} role="tabpanel" id="p-pg" aria-labelledby="t-pg" hidden data-command="docker run -d --name plandillo --pull=always -p 127.0.0.1:7777:7777 -e PLANDILLO_MODE=selfhost -e PLANDILLO_POSTGRES_DSN='postgres://plandillo:pass@db/plandillo' --restart unless-stopped ghcr.io/huntly-digital/plandillo:latest">
 <pre>$ docker run -d --name plandillo --pull=always \
     -p 127.0.0.1:7777:7777 \
     -e PLANDILLO_MODE=selfhost \
     -e PLANDILLO_POSTGRES_DSN='postgres://plandillo:pass@db/plandillo' \
     --restart unless-stopped \
-    ghcr.io/huntly-digital/plandillo:main
+    ghcr.io/huntly-digital/plandillo:latest
 <span class="text-code-dim"># use a dedicated database, see the hosting guide</span></pre>
         </div>
         <div class:list={[panel, 'min-h-[180px]']} role="tabpanel" id="p-src" aria-labelledby="t-src" hidden data-command={'git clone https://github.com/huntly-digital/plandillo.git\ncd plandillo\nmake rebuild'}>
@@ -470,7 +470,7 @@ $ make rebuild</pre>
     </nav>
   </div>
   <div class:list={[wrap, 'flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-6 pb-10 text-[13px] text-dim']}>
-    <span>© 2026 Huntly Digital. Plandillo is open source under the MIT license.</span>
+    <span>© 2026 Huntly Digital. Plandillo is open source under the MIT license.{import.meta.env.PUBLIC_GA_MEASUREMENT_ID && <> <button type="button" class="cursor-pointer text-muted underline-offset-2 hover:text-ink hover:underline" data-consent-open>Analytics settings</button></>}</span>
     <a class="group inline-flex items-center gap-2 rounded-lg border border-line-soft px-2.5 py-1 text-muted no-underline transition-colors hover:border-line-2 hover:text-ink" href="https://github.com/huntly-digital/plandillo" data-cta="footer-github">
       <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"></path></svg>
       <span class="mono">huntly-digital/plandillo</span>

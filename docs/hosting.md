@@ -4,24 +4,27 @@
 
 Install [Docker](https://docs.docker.com/get-docker/) and run the following command from the directory where you want to keep your data.
 
-Start the newest tested build of `main` on Intel/AMD or ARM64:
+Start the latest release on Intel/AMD or ARM64:
 
 ```bash
 mkdir -p -m 700 data
-docker run -d --name plandillo --user "$(id -u):$(id -g)" --pull=always -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" --restart unless-stopped ghcr.io/huntly-digital/plandillo:main
+docker run -d --name plandillo --user "$(id -u):$(id -g)" --pull=always -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" --restart unless-stopped ghcr.io/huntly-digital/plandillo:latest
 ```
 
-Open <http://localhost:7777>. The image includes the web UI, API and SQLite. GitHub Actions updates
-`:main` after the SQLite and PostgreSQL checks pass. Use `:sha-<full-commit-sha>` to pin a particular main build,
-or `:latest` to follow tagged stable releases.
+Open <http://localhost:7777>. The image includes the web UI, API and SQLite. `:latest` follows the published
+releases; pin one with its full version, such as `:1.0.0`. `:1.0` is a floating tag that follows the 1.0 patch releases.
+`:main` is the development image: GitHub Actions
+updates it after the SQLite and PostgreSQL checks pass on `main`, and `:sha-<full-commit-sha>` pins one of its builds.
 
 Before updating an older root-owned installation, stop the writer and verify a restorable copy of the complete data directory. Ensure the intended non-root service UID can open the database and create a backup on a disposable copy. Apply the verified ownership changes to the private Plandillo volume before switching images.
 
 To update a container started with the command above, use the **same directory** and run:
 
 ```bash
-docker pull ghcr.io/huntly-digital/plandillo:main && docker stop plandillo && docker rm plandillo && docker run -d --name plandillo --user "$(id -u):$(id -g)" -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" --restart unless-stopped ghcr.io/huntly-digital/plandillo:main
+docker pull ghcr.io/huntly-digital/plandillo:latest && docker stop plandillo && docker rm plandillo && docker run -d --name plandillo --user "$(id -u):$(id -g)" -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" --restart unless-stopped ghcr.io/huntly-digital/plandillo:latest
 ```
+
+A release build checks once a day whether a newer stable release is out. When one is, the owner (local mode) or the administrators (selfhost) see **Update** in the sidebar and the steps in **Settings → System**: the image to pull, or the release to download for a native binary. Ordinary users of a selfhost server are not told. The check is one request to `api.github.com` with the running version in its User-Agent and nothing else; development builds (`:main`, `dev`) skip it, and `PLANDILLO_UPDATE_CHECK=off` turns it off.
 
 Or download a binary for Linux, macOS or Windows from the [releases page](https://github.com/huntly-digital/plandillo/releases)
 and run it. The native binary listens on `127.0.0.1:7777` by default. Point
@@ -60,7 +63,7 @@ On the first run with an empty database Plandillo asks for your name and a first
   (protection against DNS rebinding and CSRF).
 - Data lives in `./data/plandillo.db`. A backup (`VACUUM INTO`) is written at startup and once a day to `./data/backups`;
   the last 14 are kept. In selfhost mode an administrator can also make a copy on demand and download any copy in
-  **Settings → System → Backups**.
+  **Settings → Administration → Backups**.
 - Every start applies pending schema migrations on its own; the log names each one. Before migrating SQLite, the
   server writes `plandillo-before-migration-<time>.db` to the backup directory. Those copies are not rotated: delete
   them once the new version works. To roll back, stop the server and start the previous version on that copy.
@@ -91,6 +94,7 @@ Settings are read from `.env` (see [the example settings](../.env.example)). Onl
 | `PLANDILLO_ALLOWED_HOSTS` | `localhost,127.0.0.1,plandillo.localhost` | Allowed `Host` and `Origin` values |
 | `PLANDILLO_SEED` | empty | Optional initial data file |
 | `PLANDILLO_PUSH` | `off` | `on` enables push notifications: each device turns them on in **Settings → App**. See [Push notifications](#push-notifications) |
+| `PLANDILLO_UPDATE_CHECK` | `on` | `off` stops the daily request to `api.github.com` that tells the owner and administrators about a newer release |
 | `TZ` | `Asia/Ho_Chi_Minh` | Time zone used to decide what "today" is |
 
 ### Logs

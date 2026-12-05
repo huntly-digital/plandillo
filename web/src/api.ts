@@ -89,7 +89,9 @@ export type PageDetail = Page & { documents?: HTMLDocumentInfo[]; backlinks: Pag
 export type AuthUser = { name: string; role: string; is_active: boolean; photo: string | null; updated_at: string; id: number; username: string; is_admin: boolean; blocked?: boolean; created_at: string }
 export type Registration = 'open' | 'invite' | 'closed'
 type Recovery = { recovery_code: string }
-export type Me = { mode: 'local' | 'selfhost'; setup?: boolean; user?: AuthUser }
+/** A newer stable release, sent only to whoever can update the server (the owner, or an administrator). */
+export type ServerUpdate = { version: string; url: string; docker: boolean }
+export type Me = { mode: 'local' | 'selfhost'; setup?: boolean; user?: AuthUser; version?: string; update?: ServerUpdate }
 type BackupFile = { name: string; size: number; created_at: string }
 type Backups = { available: boolean; keep?: number; backups: BackupFile[] }
 export type AdminInvite = { id: number; created_at: string; expires_at: string }

@@ -2,7 +2,7 @@
 IMAGE := plandillo:local
 NAME  := plandillo
 
-.PHONY: help install web build cli test test-postgres lint typecheck knip i18n check dev-api dev-web image rebuild stop logs clean
+.PHONY: help install web build cli test test-postgres lint typecheck knip i18n check release-rehearsal dev-api dev-web image rebuild stop logs clean
 
 help: ## список целей
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -39,6 +39,10 @@ i18n: ## у каждой русской строки фронта есть ан�
 	cd web && bun run i18n
 
 check: typecheck knip i18n test ## все проверки
+
+# CONFIG=path/to/.goreleaser.yaml проверяет другую конфигурацию (например, старую версию из git show).
+release-rehearsal: ## goreleaser release для rc- и стабильного тега против фейкового GitHub API, без публикации
+	scripts/release-rehearsal.sh $(CONFIG)
 
 dev-api: ## бэкенд на :7777 с отдельной dev-базой
 	PLANDILLO_DB=./data/dev.db PLANDILLO_BACKUP_DIR=./data/backups go run ./cmd/plandillo

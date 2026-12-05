@@ -2,6 +2,13 @@
 // {name} placeholders must stay as they are. "a|b|c" keys are plural forms (see plural() in i18n.ts): Russian and
 // Ukrainian take three forms (1, 2-4, 5+), English two (1, other). Add a key here whenever a new tr('…') appears.
 export const MESSAGES: Record<string, [en: string, uk: string]> = {
+  "Обновление {v}": ["Update {v}", "Оновлення {v}"],
+  "Доступна версия {v}": ["Version {v} is available", "Доступна версія {v}"],
+  "Скачайте новый образ и перезапустите контейнер той же командой или docker compose up -d. Данные в /data останутся.": ["Pull the new image and restart the container with the same command, or docker compose up -d. The data in /data stays.", "Завантажте новий образ і перезапустіть контейнер тією ж командою або docker compose up -d. Дані в /data залишаться."],
+  "Скачайте сборку для своей системы и замените ею файл plandillo, затем перезапустите сервер.": ["Download the build for your system, replace the plandillo file with it and restart the server.", "Завантажте збірку для своєї системи, замініть нею файл plandillo і перезапустіть сервер."],
+  "Базу SQLite сервер сам копирует перед обновлением, PostgreSQL сохраните заранее через pg_dump.": ["The server copies an SQLite database itself before it updates; back up PostgreSQL first with pg_dump.", "Базу SQLite сервер сам копіює перед оновленням, PostgreSQL збережіть заздалегідь через pg_dump."],
+  "Что нового": ["What’s new", "Що нового"],
+  "Скачать и что нового": ["Download and what’s new", "Завантажити й що нового"],
   "Доступна новая версия Plandillo": ["A new version of Plandillo is available", "Доступна нова версія Plandillo"],
   "Обновить": ["Update", "Оновити"],
   "Бэкапы": ["Backups", "Резервні копії"],
@@ -258,6 +265,7 @@ export const MESSAGES: Record<string, [en: string, uk: string]> = {
   'Добавить HTML-документ': ['Add HTML document', 'Додати HTML-документ'],
   'HTML-документы': ['HTML documents', 'HTML-документи'],
   'Версия': ['Version', 'Версія'],
+  'Сборка Plandillo на этом сервере.': ['The Plandillo build running on this server.', 'Збірка Plandillo на цьому сервері.'],
   'Удалить все версии?': ['Delete all versions?', 'Видалити всі версії?'],
   'Загрузить HTML-файл': ['Upload HTML file', 'Завантажити HTML-файл'],
   'Исходный HTML': ['HTML source', 'Вихідний HTML'],
@@ -843,7 +851,8 @@ export const MESSAGES: Record<string, [en: string, uk: string]> = {
   'Обновлено': ['Updated', 'Оновлено'],
   'Администрирование': ['Administration', 'Адміністрування'],
   'Тема, цвета, шрифт и язык. Сохраняется только на этом устройстве.': ['Theme, colours, font and language. Saved on this device only.', 'Тема, кольори, шрифт і мова. Зберігається лише на цьому пристрої.'],
-  'Установка на этом устройстве, адрес сервера и ссылки на проект.': ['Install on this device, server address and project links.', 'Встановлення на цьому пристрої, адреса сервера й посилання на проєкт.'],
+  'Установка на этом устройстве, уведомления и ссылки на проект.': ['Install on this device, notifications and project links.', 'Встановлення на цьому пристрої, сповіщення й посилання на проєкт.'],
+  'Версия и обновления Plandillo, режим и адрес сервера.': ['Plandillo version and updates, server mode and address.', 'Версія й оновлення Plandillo, режим і адреса сервера.'],
   'Видят только администраторы сервера.': ['Visible to server administrators only.', 'Бачать лише адміністратори сервера.'],
   'Пригласить': ['Invite', 'Запросити'],
   'Этот раздел видят только администраторы сервера. Если он вам нужен, попросите администратора.': ['Only server administrators can see this section. Ask an administrator if you need it.', 'Цей розділ бачать лише адміністратори сервера. Якщо він вам потрібен, попросіть адміністратора.'],

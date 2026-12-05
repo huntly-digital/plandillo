@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"bytes"
@@ -45,7 +45,7 @@ func TestAccessLog(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var buf bytes.Buffer
 			prev := slog.Default()
-			slog.SetDefault(newLogger(&buf, slog.LevelDebug, true))
+			slog.SetDefault(NewLogger(&buf, slog.LevelDebug, true))
 			t.Cleanup(func() { slog.SetDefault(prev) })
 
 			req := httptest.NewRequest("GET", tc.path, nil)

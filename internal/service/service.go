@@ -23,6 +23,9 @@ import (
 	"plandillo/internal/store"
 )
 
+// Version is the server's release, set at build time: -ldflags "-X plandillo/internal/service.Version=v1.2.3".
+var Version = "dev"
+
 const (
 	ActorDenis  = "denis"
 	ActorClaude = "claude"
@@ -231,6 +234,8 @@ type ProjectInput struct {
 	Description string `json:"description"`
 	Repo        string `json:"repo"`
 	Lang        string `json:"lang"` // names the default statuses: ru (also when empty), en or uk
+	// Statuses replaces the default statuses, as SetStatuses does.
+	Statuses []StatusInput `json:"statuses,omitempty"`
 }
 
 func (s *Service) CreateProject(ctx context.Context, actor string, in ProjectInput) (p store.Project, err error) {
@@ -329,6 +334,11 @@ func createProject(o *op, in ProjectInput) (store.Project, error) {
 			st.Name = names[i]
 		}
 		if _, err := o.tx.InsertStatus(st); err != nil {
+			return p, err
+		}
+	}
+	if len(in.Statuses) > 0 {
+		if _, err := setStatuses(o, p.ID, in.Statuses, nil); err != nil {
 			return p, err
 		}
 	}

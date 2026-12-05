@@ -18,11 +18,13 @@ import (
 	"time"
 
 	"plandillo/internal/auth"
+	"plandillo/internal/desktop"
 	"plandillo/internal/events"
 	"plandillo/internal/httpapi"
 	"plandillo/internal/mcpserver"
 	"plandillo/internal/service"
 	"plandillo/internal/testutil"
+	"plandillo/internal/update"
 )
 
 const (
@@ -38,15 +40,15 @@ type server struct {
 
 var hosts = []string{"localhost", "127.0.0.1"}
 
-func newServer(t *testing.T) *server {
+func newServer(t *testing.T, mods ...func(*Options)) *server {
 	return newServerWith(t, func(_ context.Context, svc *service.Service, bus *events.Bus) http.Handler {
 		return httpapi.Router(httpapi.Deps{Svc: svc, Bus: bus, AllowedHosts: hosts,
 			MCP: mcpserver.Handler(svc, time.UTC), Web: http.NotFoundHandler()})
-	})
+	}, mods...)
 }
 
 // newServerWith uses build for every user's router.
-func newServerWith(t *testing.T, build func(context.Context, *service.Service, *events.Bus) http.Handler) *server {
+func newServerWith(t *testing.T, build func(context.Context, *service.Service, *events.Bus) http.Handler, mods ...func(*Options)) *server {
 	t.Helper()
 	dir := t.TempDir()
 	var db *auth.DB
@@ -65,7 +67,11 @@ func newServerWith(t *testing.T, build func(context.Context, *service.Service, *
 	ws := NewWorkspaces(context.Background(), dir, time.UTC, build)
 	ws.UsePostgres(dsn)
 	t.Cleanup(ws.Close)
-	h := Handler(Options{Auth: db, WS: ws, Web: http.NotFoundHandler(), AllowedHosts: hosts, RunnerReady: func(context.Context) error { return nil }})
+	o := Options{Auth: db, WS: ws, Web: http.NotFoundHandler(), AllowedHosts: hosts, RunnerReady: func(context.Context) error { return nil }}
+	for _, mod := range mods {
+		mod(&o)
+	}
+	h := Handler(o)
 	return &server{t: t, h: h, db: db, ws: ws}
 }
 
@@ -241,11 +247,27 @@ func TestMeStates(t *testing.T) {
 	}
 	rec = s.do("GET", "/api/auth/me", "", c, nil)
 	var me struct {
-		Mode string
-		User auth.User
+		Mode    string
+		User    auth.User
+		Version string
 	}
-	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &me) != nil || me.User.Username != "alice" || me.Mode != "selfhost" {
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &me) != nil || me.User.Username != "alice" || me.Mode != "selfhost" || me.Version != service.Version {
 		t.Fatalf("logged in: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A newer release is shown to administrators only: an ordinary user cannot update the server (PLD-190).
+func TestMeShowsUpdateToAdmins(t *testing.T) {
+	s := newServer(t, func(o *Options) {
+		o.Update = func() *update.Release { return &update.Release{Version: "9.9.9", URL: "https://github.com/x"} }
+	})
+	admin, _ := s.addUser("alice")
+	user, _ := s.addUser("bob")
+	if rec := s.do("GET", "/api/auth/me", "", admin, nil); !strings.Contains(rec.Body.String(), `"update":{"version":"9.9.9"`) {
+		t.Fatalf("admin: %d %s", rec.Code, rec.Body)
+	}
+	if rec := s.do("GET", "/api/auth/me", "", user, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), `"update"`) {
+		t.Fatalf("user sees the update: %d %s", rec.Code, rec.Body)
 	}
 }
 
@@ -924,5 +946,47 @@ func TestRegistrationModeWithHostPrefixedSession(t *testing.T) {
 	}
 	if rec := s.do("PUT", "/api/admin/registration", jsonBody("mode", "closed"), c, overHTTPS); rec.Code != 204 {
 		t.Fatalf("set registration over https: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// The desktop routes serve only the app's own page: a session, an Origin naming this server, and POST.
+func TestDesktopRoutesNeedOriginAndSession(t *testing.T) {
+	var opened []string
+	app := &desktop.App{Version: "9.9.9", OpenURL: func(u string) error { opened = append(opened, u); return nil }}
+	s := newServer(t, func(o *Options) { o.Desktop = app })
+	c, _ := s.addUser("alice")
+	if rec := s.do("GET", "/api/auth/me", "", c, nil); !strings.Contains(rec.Body.String(), `"desktop":{"version":"9.9.9"}`) {
+		t.Fatalf("me: %s", rec.Body)
+	}
+	body := `{"url":"https://plandillo.dev/"}`
+	for _, tc := range []struct {
+		name   string
+		cookie *http.Cookie
+		origin string
+		want   int
+	}{
+		{"no origin", c, "", 403},
+		{"foreign origin", c, "http://evil.example", 403},
+		{"no session", nil, "http://localhost", 401},
+		{"ok", c, "http://localhost", 204},
+	} {
+		hdr := map[string]string{}
+		if tc.origin != "" {
+			hdr["Origin"] = tc.origin
+		}
+		if rec := s.do("POST", "/api/desktop/open", body, tc.cookie, hdr); rec.Code != tc.want {
+			t.Errorf("%s: %d %s, want %d", tc.name, rec.Code, rec.Body, tc.want)
+		}
+	}
+	if len(opened) != 1 || opened[0] != "https://plandillo.dev/" {
+		t.Fatalf("opened %q", opened)
+	}
+	plain := newServer(t)
+	c2, _ := plain.addUser("bob")
+	if rec := plain.do("POST", "/api/desktop/open", body, c2, map[string]string{"Origin": "http://localhost"}); rec.Code != 404 {
+		t.Fatalf("without Desktop: %d, want 404", rec.Code)
+	}
+	if rec := plain.do("GET", "/api/auth/me", "", c2, nil); strings.Contains(rec.Body.String(), "desktop") {
+		t.Fatalf("me without Desktop: %s", rec.Body)
 	}
 }

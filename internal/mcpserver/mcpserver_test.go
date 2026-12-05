@@ -60,6 +60,30 @@ func caller(t *testing.T, h http.Handler) func(tool, args string) string {
 	}
 }
 
+// initialize reports the release the server was built as (service.Version, set by ldflags), not a fixed string.
+func TestServerInfoReportsVersion(t *testing.T) {
+	st, err := openTestStore(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	old := service.Version
+	service.Version = "v9.8.7"
+	t.Cleanup(func() { service.Version = old })
+	body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}`
+	r := httptest.NewRequest("POST", "/", strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Accept", "application/json, text/event-stream")
+	w := httptest.NewRecorder()
+	Handler(service.New(st, events.NewBus(), time.UTC), time.UTC).ServeHTTP(w, r)
+	var res struct {
+		Result struct{ ServerInfo struct{ Name, Version string } }
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil || res.Result.ServerInfo.Version != "v9.8.7" {
+		t.Fatalf("initialize: %d %v %s", w.Code, err, w.Body)
+	}
+}
+
 // A task in the trash, or in a project in the trash, is not found over MCP; restoring brings it back (PLD-51).
 func TestTrashedTasksOverMCP(t *testing.T) {
 	st, err := openTestStore(t)
@@ -319,5 +343,31 @@ func TestProjectRepoOverMCP(t *testing.T) {
 	}
 	if out := call("list_projects", `{}`); !strings.Contains(out, `"repo":"https://github.com/acme/app"`) {
 		t.Fatalf("list_projects: %s", out)
+	}
+}
+
+// An agent sees each project's statuses and can replace them, moving the tasks of a deleted one (PLD-184).
+func TestStatusesOverMCP(t *testing.T) {
+	st, err := openTestStore(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	call := caller(t, Handler(service.New(st, events.NewBus(), time.UTC), time.UTC))
+	call("create_project", `{"name":"Tool","key":"CL"}`)
+	call("create_tasks", `{"tasks":[{"project":"CL","title":"a","status":"doing"}]}`)
+	if out := call("list_projects", `{}`); !strings.Contains(out, `{"key":"doing","name":"В работе","category":"doing"}`) {
+		t.Fatalf("list_projects: %s", out)
+	}
+	list := `[{"key":"backlog"},{"key":"internal","name":"Internal build","category":"doing"},{"key":"done","name":"Shipped"}]`
+	if out := call("set_statuses", `{"project":"CL","statuses":`+list+`}`); !strings.HasPrefix(out, "ERR status_in_use") {
+		t.Fatalf("delete without move_to: %s", out)
+	}
+	out := call("set_statuses", `{"project":"CL","statuses":`+list+`,"move_to":{"doing":"internal","todo":"backlog"}}`)
+	if out != `[{"key":"backlog","name":"Бэклог","category":"todo"},{"key":"internal","name":"Internal build","category":"doing"},{"key":"done","name":"Shipped","category":"done"}]` {
+		t.Fatalf("set_statuses: %s", out)
+	}
+	if out := call("get_task", `{"id":"CL-01"}`); !strings.Contains(out, `"status":"internal"`) {
+		t.Fatalf("task not moved: %s", out)
 	}
 }

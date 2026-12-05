@@ -16,6 +16,7 @@ Requirements: Go (version in `go.mod`), [Bun](https://bun.sh), `make`, Docker fo
 | `make dev-api` | Backend on `:7777` with a separate `./data/dev.db` |
 | `make dev-web` | Vite with hot reload; proxies `/api` to `:7777` |
 | `make web`, `make build` | Frontend build into `internal/web/dist`; `bin/plandillo` with the UI embedded |
+| `make release-rehearsal` | Real GoReleaser release (rc and stable tag) against a fake GitHub API; required before calling a `.goreleaser.yaml` change verified ([docs/releases](docs/releases/README.md#rehearse-a-release-config-change)) |
 | `make rebuild`, `make logs`, `make stop` | Docker image and container (data in `./data` is kept) |
 
 - Go tests open a port on localhost (`httptest`). In a sandbox that forbids binding a local port they panic with `bind: operation not permitted`; that is the sandbox, not the code. Run them outside it.
@@ -26,8 +27,11 @@ Requirements: Go (version in `go.mod`), [Bun](https://bun.sh), `make`, Docker fo
 
 ```
 landing/            public Plandillo site (its own build and README)
-cmd/plandillo       config, wiring, graceful shutdown, housekeeping (daily backup, call-log cleanup)
-cmd/plandillo-cli   plandillo-cli: board tools from a shell (internal/cli, an MCP client; no server or UI inside);
+cmd/plandillo       entry point: config.Load, signal context, net.Listen, server.Run; code-runner/code-eval subcommands
+internal/server     wiring: storage, workspaces, HTTP server, graceful shutdown, housekeeping (daily backup, call-log cleanup);
+                    Run(ctx, cfg, ln, opts) also serves the desktop app in-process (opts carry its hooks)
+internal/desktop    the desktop app's server side without Wails: the desktop field of /api/auth/me and the /api/desktop routes
+cmd/plandillo-cli   plandillo-cli: board tools from a shell (internal/cli, an MCP client; no server or UI inside; docs/cli.md);
                     its installers live in internal/cli/installer and the board serves them at /api/cli/install.{sh,ps1}
 internal/database   SQLite/PostgreSQL connections, SQL dialect boundary and schema locks
 internal/store      task queries, SQLite/PostgreSQL migrations and SQLite backups

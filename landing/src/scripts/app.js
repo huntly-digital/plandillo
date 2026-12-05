@@ -4,6 +4,56 @@
 
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /* ---------- Analytics: Google Analytics loads only after the visitor allows it ---------- */
+  var track = function () {};
+  var gaId = document.body.dataset.ga;
+  var consent = document.querySelector('[data-consent]');
+  if (gaId && consent) {
+    var CONSENT_KEY = 'plandillo:analytics';
+    var started = false;
+    var startGa = function () {
+      if (started) return;
+      started = true;
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { window.dataLayer.push(arguments); };
+      window.gtag('js', new Date());
+      window.gtag('config', gaId);
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gaId);
+      document.head.appendChild(s);
+    };
+    track = function (name, params) { if (started) window.gtag('event', name, params); };
+    var choose = function (value) {
+      try { localStorage.setItem(CONSENT_KEY, value); } catch (e) {}
+      consent.hidden = true;
+      if (value === 'granted') return startGa();
+      // Withdrawn after allowing: drop the _ga cookies and reload without the script.
+      document.cookie.split(';').forEach(function (c) {
+        var name = c.split('=')[0].trim();
+        if (name.indexOf('_ga') !== 0) return;
+        document.cookie = name + '=; Max-Age=0; path=/';
+        document.cookie = name + '=; Max-Age=0; path=/; domain=.' + location.hostname.replace(/^www\./, '');
+      });
+      if (started) location.reload();
+    };
+    var stored = null;
+    try { stored = localStorage.getItem(CONSENT_KEY); } catch (e) {}
+    if (stored === 'granted') startGa();
+    else if (stored !== 'denied') consent.hidden = false;
+    consent.querySelectorAll('[data-consent-choice]').forEach(function (b) {
+      b.addEventListener('click', function () { choose(b.getAttribute('data-consent-choice')); });
+    });
+    document.querySelectorAll('[data-consent-open]').forEach(function (b) {
+      b.addEventListener('click', function () { consent.hidden = false; });
+    });
+    // Which call to action sent people to GitHub or the docs: data-cta names the spot on the page.
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('[data-cta]');
+      if (a) track('cta_click', { cta: a.getAttribute('data-cta'), link_url: a.href });
+    });
+  }
+
   /* ---------- Mobile menu ---------- */
   var menuBtn = document.querySelector('.menu-btn');
   var nav = document.getElementById('site-nav');
@@ -261,6 +311,7 @@
       var text = panel ? panel.getAttribute('data-command') : '';
       if (!text) return;
       var done = function () {
+        track('copy_command', { method: panel.id });
         btn.textContent = 'Copied';
         setTimeout(function () { btn.textContent = 'Copy'; }, 2000);
       };

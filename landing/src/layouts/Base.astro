@@ -1,5 +1,8 @@
 ---
 import '../styles/global.css';
+// Set in the Vercel project; builds without it (forks, local runs) send nothing to Google.
+const gaId = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
+const consentBtn = 'inline-flex h-9 items-center justify-center rounded-[10px] border px-3.5 text-sm font-semibold transition-colors';
 ---
 <!doctype html>
 <html lang="en">
@@ -28,8 +31,17 @@ import '../styles/global.css';
 <link rel="apple-touch-icon" href="/assets/plandillo-icon-192.png">
 <link rel="preload" href="/assets/fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 </head>
-<body>
+<body data-ga={gaId}>
 <slot />
+{gaId && (
+  <div class="fixed inset-x-4 bottom-4 z-50 ml-auto max-w-[420px] rounded-xl border border-line bg-surface p-4 text-sm text-ink-2 shadow-lg" role="region" aria-label="Analytics consent" data-consent hidden>
+    <p>plandillo.dev uses Google Analytics to count visits and see which links bring people here. It loads, and sets cookies, only if you allow it.</p>
+    <div class="mt-3 flex gap-2">
+      <button type="button" class:list={[consentBtn, 'border-transparent bg-primary text-white hover:bg-primary-hover']} data-consent-choice="granted">Allow</button>
+      <button type="button" class:list={[consentBtn, 'border-line-2 bg-surface text-ink hover:bg-deep']} data-consent-choice="denied">Decline</button>
+    </div>
+  </div>
+)}
 <script>import '../scripts/app.js';</script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-package main
+package server
 
 // Logging: one structured line per HTTP request and per MCP tool call, plus whatever the code logs while serving
 // them, all carrying the same request_id. The id is also returned as X-Request-ID, so a user's report can be matched
@@ -19,8 +19,8 @@ import (
 
 type requestIDKey struct{}
 
-// newLogger writes text (readable in `docker logs`) or JSON (for Loki, ELK and similar) at the given level.
-func newLogger(w io.Writer, level slog.Level, json bool) *slog.Logger {
+// NewLogger writes text (readable in `docker logs`) or JSON (for Loki, ELK and similar) at the given level.
+func NewLogger(w io.Writer, level slog.Level, json bool) *slog.Logger {
 	opts := &slog.HandlerOptions{Level: level}
 	var h slog.Handler = slog.NewTextHandler(w, opts)
 	if json {

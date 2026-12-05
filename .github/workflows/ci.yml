@@ -1,14 +1,17 @@
 name: CI
 
-# Landing-only changes deploy on Vercel and never touch the app, so they skip tests and the image build.
+# Changes that never reach the binary skip tests and the image build: the landing (deployed on Vercel), docs/, the
+# top-level Markdown files and .gitignore. skills/*/SKILL.md is embedded and tested, so it still runs CI.
 on:
   push:
     branches: [main]
-    paths-ignore:
+    paths-ignore: &skip
       - "landing/**"
+      - "docs/**"
+      - "*.md"
+      - ".gitignore"
   pull_request:
-    paths-ignore:
-      - "landing/**"
+    paths-ignore: *skip
 
 permissions:
   contents: read

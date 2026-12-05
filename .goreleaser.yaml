@@ -8,7 +8,7 @@ builds:
     binary: plandillo
     env: [CGO_ENABLED=0] # modernc SQLite is pure Go
     flags: [-trimpath]
-    ldflags: ["-s -w"]
+    ldflags: ["-s -w -X plandillo/internal/service.Version={{ .Version }}"]
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
 
@@ -64,9 +64,11 @@ homebrew_casks:
     repository:
       owner: huntly-digital
       name: homebrew-tap
-      token: '{{ envOrDefault "HOMEBREW_TAP_GITHUB_TOKEN" "" }}'
+      # goreleaser accepts only a single {{ .Env.NAME }} here (no if/functions); without the token skip_upload below keeps it unread.
+      token: '{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}'
     # Without the tap token the cask is only written to dist/, so a release never fails on it.
-    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_GITHUB_TOKEN" }}false{{ else }}true{{ end }}'
+    # With it, "auto" still keeps release candidates (v1.1.0-rc.1) out of the tap, so brew installs stable versions only.
+    skip_upload: '{{ if isEnvSet "HOMEBREW_TAP_GITHUB_TOKEN" }}auto{{ else }}true{{ end }}'
     # An unsigned binary is quarantined by Gatekeeper; a notarized one needs no hook.
     hooks:
       post:
@@ -80,7 +82,7 @@ homebrew_casks:
 checksum:
   name_template: checksums.txt
 
-# Tags such as v0.3.0-rc.1 are published as pre-releases; plain v0.x tags are the development releases.
+# Tags such as v1.1.0-rc.1 are published as pre-releases; plain vX.Y.Z tags are stable releases.
 release:
   prerelease: auto
 
