@@ -18,6 +18,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 
 	"plandillo/internal/auth"
+	"plandillo/internal/desktop"
 	"plandillo/internal/httpapi"
 	"plandillo/internal/service"
 	"plandillo/internal/store"
@@ -42,6 +43,7 @@ type Options struct {
 	BackupDir      string                          // where SQLite snapshots live
 	Backup         func(time.Time) (string, error) // takes a snapshot now; nil when storage is PostgreSQL
 	Update         func() *update.Release          // newer release for the owner and administrators; nil when off
+	Desktop        *desktop.App                    // the desktop application hosting the server; nil for the plain server
 }
 
 type handler struct {
@@ -107,6 +109,9 @@ func Handler(o Options) http.Handler {
 	r.Use(middleware.Recoverer, httpapi.HostGuard(o.AllowedHosts), browserGuard)
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 	r.Get("/api/auth/me", h.me)
+	if o.Desktop != nil { // only the app's own page gets here: same origin, a session and POST
+		r.Mount("/api/desktop", sameOrigin(h.requireSession(o.Desktop.Handler())))
+	}
 	if o.WS.shared != nil {
 		h.catalogRoutes(r)
 		h.oauthRoutes(r)
@@ -237,6 +242,9 @@ func (h *handler) me(w http.ResponseWriter, r *http.Request) {
 			mode = "local"
 		}
 		out := map[string]any{"mode": mode, "user": u, "version": service.Version}
+		if h.Desktop != nil {
+			out["desktop"] = h.Desktop.Info()
+		}
 		// Only whoever can update the server hears about a new release.
 		if h.Update != nil && (h.LocalID != 0 || u.IsAdmin) {
 			if rel := h.Update(); rel != nil {
@@ -339,6 +347,11 @@ func matchesWorkspace(w http.ResponseWriter, r *http.Request, u auth.User) bool 
 		return false
 	}
 	return true
+}
+
+// requireSession is authed for a handler that does not need the user.
+func (h *handler) requireSession(next http.Handler) http.Handler {
+	return h.authed(func(w http.ResponseWriter, r *http.Request, _ auth.User) { next.ServeHTTP(w, r) })
 }
 
 // authed runs next for a request with a valid session.

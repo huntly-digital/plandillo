@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"plandillo/internal/auth"
+	"plandillo/internal/desktop"
 	"plandillo/internal/events"
 	"plandillo/internal/httpapi"
 	"plandillo/internal/mcpserver"
@@ -945,5 +946,47 @@ func TestRegistrationModeWithHostPrefixedSession(t *testing.T) {
 	}
 	if rec := s.do("PUT", "/api/admin/registration", jsonBody("mode", "closed"), c, overHTTPS); rec.Code != 204 {
 		t.Fatalf("set registration over https: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// The desktop routes serve only the app's own page: a session, an Origin naming this server, and POST.
+func TestDesktopRoutesNeedOriginAndSession(t *testing.T) {
+	var opened []string
+	app := &desktop.App{Version: "9.9.9", OpenURL: func(u string) error { opened = append(opened, u); return nil }}
+	s := newServer(t, func(o *Options) { o.Desktop = app })
+	c, _ := s.addUser("alice")
+	if rec := s.do("GET", "/api/auth/me", "", c, nil); !strings.Contains(rec.Body.String(), `"desktop":{"version":"9.9.9"}`) {
+		t.Fatalf("me: %s", rec.Body)
+	}
+	body := `{"url":"https://plandillo.dev/"}`
+	for _, tc := range []struct {
+		name   string
+		cookie *http.Cookie
+		origin string
+		want   int
+	}{
+		{"no origin", c, "", 403},
+		{"foreign origin", c, "http://evil.example", 403},
+		{"no session", nil, "http://localhost", 401},
+		{"ok", c, "http://localhost", 204},
+	} {
+		hdr := map[string]string{}
+		if tc.origin != "" {
+			hdr["Origin"] = tc.origin
+		}
+		if rec := s.do("POST", "/api/desktop/open", body, tc.cookie, hdr); rec.Code != tc.want {
+			t.Errorf("%s: %d %s, want %d", tc.name, rec.Code, rec.Body, tc.want)
+		}
+	}
+	if len(opened) != 1 || opened[0] != "https://plandillo.dev/" {
+		t.Fatalf("opened %q", opened)
+	}
+	plain := newServer(t)
+	c2, _ := plain.addUser("bob")
+	if rec := plain.do("POST", "/api/desktop/open", body, c2, map[string]string{"Origin": "http://localhost"}); rec.Code != 404 {
+		t.Fatalf("without Desktop: %d, want 404", rec.Code)
+	}
+	if rec := plain.do("GET", "/api/auth/me", "", c2, nil); strings.Contains(rec.Body.String(), "desktop") {
+		t.Fatalf("me without Desktop: %s", rec.Body)
 	}
 }

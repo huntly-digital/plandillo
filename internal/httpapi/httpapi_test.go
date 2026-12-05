@@ -520,8 +520,8 @@ func TestSelfCheckHints(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	svc := service.New(st, events.NewBus(), time.UTC)
-	hints := func(selfHost bool) map[string]string {
-		a := &api{svc: svc, bus: events.NewBus(), mcp: mcpserver.Handler(svc, time.UTC), selfHost: selfHost}
+	hints := func(selfHost, desktop bool) map[string]string {
+		a := &api{svc: svc, bus: events.NewBus(), mcp: mcpserver.Handler(svc, time.UTC), selfHost: selfHost, desktop: desktop}
 		m := map[string]string{}
 		for _, c := range a.runCheck(context.Background()).Checks {
 			m[c.Key] = c.Hint
@@ -535,16 +535,25 @@ func TestSelfCheckHints(t *testing.T) {
 		"hosts":    "Добавьте хост в PLANDILLO_ALLOWED_HOSTS и перезапустите контейнер",
 		"db":       "Проверьте место на диске и том ./data; бэкапы лежат в data/backups",
 	}
-	got := hints(false)
+	got := hints(false, false)
 	for k, want := range local {
 		if got[k] != want {
 			t.Errorf("local %s hint = %q, want %q", k, got[k], want)
 		}
 	}
-	for k, h := range hints(true) {
-		if h == "" || h == local[k] || strings.Contains(h, "PLANDILLO_") || strings.Contains(h, "docker") || strings.Contains(h, ".env") {
-			t.Errorf("selfhost %s hint = %q", k, h)
+	selfhost, desktop := hints(true, false), hints(false, true)
+	for name, got := range map[string]map[string]string{"selfhost": selfhost, "desktop": desktop} {
+		if len(got) != len(local) {
+			t.Errorf("%s: %d hints, want %d", name, len(got), len(local))
 		}
+		for k, h := range got {
+			if h == "" || h == local[k] || strings.Contains(h, "PLANDILLO_") || strings.Contains(h, "docker") || strings.Contains(h, ".env") {
+				t.Errorf("%s %s hint = %q", name, k, h)
+			}
+		}
+	}
+	if desktop["hosts"] == selfhost["hosts"] {
+		t.Error("desktop hints must not be the selfhost ones")
 	}
 }
 

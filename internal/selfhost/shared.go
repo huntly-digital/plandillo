@@ -18,6 +18,10 @@ import (
 // UsePush turns on push notifications for the workspaces opened after it (call before serving).
 func (w *Workspaces) UsePush(p *push.Push) { w.push = p }
 
+// UseAgentDone reports a task an agent finished to fn, for the desktop application's notifications. Web Push takes
+// the same slot, so a server runs with one or the other (call before serving).
+func (w *Workspaces) UseAgentDone(fn func(store.Task)) { w.agentDone = fn }
+
 // TodayOpen counts the open tasks planned for date in one workspace, for the morning reminder (push.Today).
 func (w *Workspaces) TodayOpen(ctx context.Context, owner, space int64, date string) (string, int, error) {
 	sp, err := w.shared.Space(ctx, owner, space)
@@ -59,6 +63,8 @@ func (w *Workspaces) openSpace(ctx context.Context, sp store.Space) (*Workspace,
 	if w.push != nil {
 		svc.SetPush(w.push.For(sp.OwnerID, sp.ID))
 		svc.ObserveAgentDone(func(t store.Task) { w.push.AgentDone(sp.OwnerID, sp.ID, t) })
+	} else if w.agentDone != nil {
+		svc.ObserveAgentDone(w.agentDone)
 	}
 	if sp.ID == w.firstID && w.envToken != "" {
 		svc.SetEnvToken(w.envToken)

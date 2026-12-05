@@ -25,11 +25,7 @@ func browserGuard(next http.Handler) http.Handler {
 		if strings.HasPrefix(r.URL.Path, "/api/") && r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
 			if origin := r.Header.Get("Origin"); origin != "" {
 				u, err := url.Parse(origin)
-				scheme := "http"
-				if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-					scheme = "https"
-				}
-				if err != nil || u.Scheme != scheme || !strings.EqualFold(u.Host, r.Host) || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+				if err != nil || u.Scheme != requestScheme(r) || !strings.EqualFold(u.Host, r.Host) || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
 					writeError(w, 403, "forbidden_origin", "origin not allowed")
 					return
 				}
@@ -38,6 +34,26 @@ func browserGuard(next http.Handler) http.Handler {
 				writeError(w, 403, "forbidden_origin", "origin not allowed")
 				return
 			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// requestScheme is the scheme the browser used: TLS here or at the proxy in front.
+func requestScheme(r *http.Request) string {
+	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		return "https"
+	}
+	return "http"
+}
+
+// sameOrigin admits only a request whose Origin names this server, the way the desktop application's own page
+// sends it. browserGuard lets a missing Origin through for curl and agents; the desktop routes do not.
+func sameOrigin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.EqualFold(r.Header.Get("Origin"), requestScheme(r)+"://"+r.Host) {
+			writeError(w, 403, "forbidden_origin", "origin not allowed")
+			return
 		}
 		next.ServeHTTP(w, r)
 	})

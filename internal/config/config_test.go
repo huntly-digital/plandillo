@@ -209,3 +209,27 @@ func TestUpdateCheckCanBeTurnedOff(t *testing.T) {
 		t.Fatal("an unknown PLANDILLO_UPDATE_CHECK value must be refused")
 	}
 }
+
+// The desktop application builds its Config in code: the PLANDILLO_* variables of the user's shell must not leak in.
+func TestValidateIgnoresEnvironment(t *testing.T) {
+	t.Setenv("PLANDILLO_MCP_TOKEN", "plm_secret")
+	t.Setenv("PLANDILLO_MODE", "selfhost")
+	dir := t.TempDir()
+	c, err := Validate(Config{Addr: "127.0.0.1:0", DB: filepath.Join(dir, "plandillo.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.MCPToken != "" || c.SelfHost || c.DataDir != dir || c.Loc == nil || c.PostgresConns != 10 {
+		t.Fatalf("Validate changed more than the derived fields: %+v", c)
+	}
+	for name, bad := range map[string]Config{
+		"empty address":     {DB: "p.db"},
+		"empty database":    {Addr: ":0"},
+		"tls cert alone":    {Addr: ":0", DB: "p.db", TLSCert: "cert.pem"},
+		"postgres in local": {Addr: ":0", DB: "p.db", PostgresDSN: "postgres://x"},
+	} {
+		if _, err := Validate(bad); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}

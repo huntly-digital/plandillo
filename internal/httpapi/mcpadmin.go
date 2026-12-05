@@ -75,9 +75,9 @@ func (a *api) runAndStore(ctx context.Context) *CheckResult {
 func (a *api) runCheck(ctx context.Context) *CheckResult {
 	started := time.Now()
 	checks := []Check{a.checkServer(ctx), a.checkProtocol(ctx), a.checkToken(ctx), a.checkHosts(), a.checkDB(ctx)}
-	if a.selfHost {
+	if hints := a.hints(); hints != nil {
 		for i := range checks {
-			checks[i].Hint = selfHostHints[checks[i].Key]
+			checks[i].Hint = hints[checks[i].Key]
 		}
 	}
 	res := &CheckResult{OK: true, At: time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), Checks: checks}
@@ -86,6 +86,26 @@ func (a *api) runCheck(ctx context.Context) *CheckResult {
 	}
 	res.TookMS = time.Since(started).Milliseconds()
 	return res
+}
+
+// hints are the replacements for the operator hints (docker, .env) where the user does not run a container: a
+// profile user of a selfhost server, or the desktop application, whose server runs inside the app.
+func (a *api) hints() map[string]string {
+	switch {
+	case a.desktop:
+		return desktopHints
+	case a.selfHost:
+		return selfHostHints
+	}
+	return nil
+}
+
+var desktopHints = map[string]string{
+	"server":   "Сервер внутри приложения не ответил: перезапустите Plandillo",
+	"protocol": "MCP внутри приложения не отвечает: перезапустите Plandillo и повторите проверку",
+	"token":    "Перевыпустите токен на этой странице и обновите его в настройках агента",
+	"hosts":    "Приложение отвечает только на этом компьютере: используйте адрес MCP со страницы Интеграций",
+	"db":       "Проверьте место на диске: база и бэкапы лежат в папке данных приложения",
 }
 
 // selfHostHints replace the operator hints (docker, .env) in selfhost, where a profile user does not run the server.

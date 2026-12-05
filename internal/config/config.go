@@ -82,10 +82,6 @@ func Load() (Config, error) {
 	default:
 		return c, fmt.Errorf("PLANDILLO_UPDATE_CHECK: want on or off, got %q", v)
 	}
-	if (c.TLSCert == "") != (c.TLSKey == "") {
-		return c, fmt.Errorf("PLANDILLO_TLS_CERT and PLANDILLO_TLS_KEY must be set together")
-	}
-	c.DataDir = filepath.Dir(c.DB)
 	switch m := env("MODE", ""); m {
 	case "", "local":
 	case "selfhost":
@@ -93,15 +89,37 @@ func Load() (Config, error) {
 	default:
 		return c, fmt.Errorf("PLANDILLO_MODE: unknown mode %q (want local or selfhost)", m)
 	}
-	if c.PostgresDSN != "" && !c.SelfHost {
-		return c, fmt.Errorf("PLANDILLO_POSTGRES_DSN requires PLANDILLO_MODE=selfhost")
-	}
 	if tz := os.Getenv("TZ"); tz != "" {
 		loc, err := time.LoadLocation(tz)
 		if err != nil {
 			return c, err
 		}
 		c.Loc = loc
+	}
+	return Validate(c)
+}
+
+// Validate checks the invariants of a Config and fills the derived fields. Load calls it; the desktop application
+// calls it on a Config built in code, so the PLANDILLO_* variables of the user's shell never reach the app.
+func Validate(c Config) (Config, error) {
+	if c.Addr == "" {
+		return c, fmt.Errorf("listen address is empty")
+	}
+	if c.DB == "" {
+		return c, fmt.Errorf("database path is empty")
+	}
+	if (c.TLSCert == "") != (c.TLSKey == "") {
+		return c, fmt.Errorf("PLANDILLO_TLS_CERT and PLANDILLO_TLS_KEY must be set together")
+	}
+	if c.PostgresDSN != "" && !c.SelfHost {
+		return c, fmt.Errorf("PLANDILLO_POSTGRES_DSN requires PLANDILLO_MODE=selfhost")
+	}
+	c.DataDir = filepath.Dir(c.DB)
+	if c.Loc == nil {
+		c.Loc = time.Local
+	}
+	if c.PostgresConns == 0 {
+		c.PostgresConns = 10
 	}
 	return c, nil
 }

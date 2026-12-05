@@ -50,7 +50,10 @@ The [repository instructions](../../AGENTS.md) describe the conventions for work
 
 ```
 landing/            public Plandillo website, built separately from the planner
-cmd/plandillo       config, wiring, graceful shutdown, housekeeping (daily backup and call-log cleanup)
+cmd/plandillo       entry point: config.Load, signal context, net.Listen, server.Run; code-runner/code-eval subcommands
+internal/server     wiring: storage, workspaces, HTTP server, graceful shutdown, housekeeping (daily backup and call-log cleanup);
+                    Run(ctx, cfg, ln, opts) also serves the desktop app in-process
+internal/desktop    the desktop app's server side without Wails: the desktop field of /api/auth/me and the /api/desktop routes
 internal/database   SQLite/PostgreSQL connections, SQL dialect boundary and schema locks
 internal/store      task queries, SQLite/PostgreSQL migrations and SQLite backups
 internal/service    domain rules, validation, activity, events, MCP settings
