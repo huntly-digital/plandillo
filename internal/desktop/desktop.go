@@ -1,9 +1,11 @@
 // Package desktop is the server side of the desktop application that needs no Wails: what /api/auth/me reports
-// about the app and the /api/desktop routes its page calls. cmd/plandillo-desktop fills App with the platform calls.
+// about the app, the /api/desktop routes its page calls, and the settings, port and address checks behind them.
+// cmd/plandillo-desktop fills App with the platform calls.
 package desktop
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 
@@ -13,19 +15,33 @@ import (
 )
 
 // App is what the desktop application offers the server. A nil function means the platform has no such feature,
-// and the matching route is not served.
+// and the matching route is not served. Every function must return at once and never panic: AgentDone runs right
+// after the commit that finished the task.
 type App struct {
 	Version      string
 	OpenURL      func(string) error // opens an http or https URL in the system browser
 	Autostart    func() bool        // whether the app starts at login
 	SetAutostart func(bool) error
-	AgentDone    func(store.Task) // an agent moved a task to done: show a notification
+	AgentDone    func(slug string, t store.Task) // an agent moved a task to done: notify, linking /<slug>/t/<code>
+	// Connect shows the installation at the given address in the window instead of the local board; a BadAddress
+	// error says what is wrong with the address.
+	Connect func(string) error
+	// Notifications and SetNotifications are the system notification settings: on or off, and the local time of the
+	// morning summary as HH:MM, empty for none.
+	Notifications    func() (enabled bool, morning string)
+	SetNotifications func(enabled bool, morning string) error
 }
 
 // Info is the desktop field of /api/auth/me.
 type Info struct {
-	Version   string `json:"version"`
-	Autostart *bool  `json:"autostart,omitempty"` // absent when the platform has no launch at login
+	Version       string             `json:"version"`
+	Autostart     *bool              `json:"autostart,omitempty"`     // absent when the platform has no launch at login
+	Notifications *NotificationsInfo `json:"notifications,omitempty"` // absent when the platform has no notifications
+}
+
+type NotificationsInfo struct {
+	Enabled bool   `json:"enabled"`
+	Morning string `json:"morning"`
 }
 
 func (a *App) Info() Info {
@@ -33,6 +49,10 @@ func (a *App) Info() Info {
 	if a.Autostart != nil {
 		v := a.Autostart()
 		in.Autostart = &v
+	}
+	if a.Notifications != nil {
+		enabled, morning := a.Notifications()
+		in.Notifications = &NotificationsInfo{Enabled: enabled, Morning: morning}
 	}
 	return in
 }
@@ -46,6 +66,12 @@ func (a *App) Handler() http.Handler {
 	}
 	if a.SetAutostart != nil {
 		r.Post("/autostart", a.setAutostart)
+	}
+	if a.Connect != nil {
+		r.Post("/connect", a.connect)
+	}
+	if a.SetNotifications != nil {
+		r.Post("/notifications", a.setNotifications)
 	}
 	return r
 }
@@ -65,10 +91,29 @@ func (a *App) open(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.OpenURL(u.String()); err != nil {
-		writeError(w, 500, "internal", err.Error())
+		writeHookError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// Refused is a hook's refusal the user can act on (a denied system permission, say). The route answers it with 400
+// and the text, like a BadAddress, so the page shows the text instead of a server failure.
+type Refused string
+
+func (e Refused) Error() string { return string(e) }
+
+func writeHookError(w http.ResponseWriter, err error) {
+	var bad BadAddress
+	var refused Refused
+	switch {
+	case errors.As(err, &bad):
+		writeError(w, 400, "validation", bad.Error())
+	case errors.As(err, &refused):
+		writeError(w, 400, "validation", refused.Error())
+	default:
+		writeError(w, 500, "internal", err.Error())
+	}
 }
 
 func (a *App) setAutostart(w http.ResponseWriter, r *http.Request) {
@@ -79,7 +124,40 @@ func (a *App) setAutostart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.SetAutostart(in.Enabled); err != nil {
-		writeError(w, 500, "internal", err.Error())
+		writeHookError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *App) connect(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		URL string `json:"url"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := a.Connect(in.URL); err != nil {
+		writeHookError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *App) setNotifications(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Enabled bool   `json:"enabled"`
+		Morning string `json:"morning"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if !ValidMorning(in.Morning) {
+		writeError(w, 400, "validation", "morning must be a time of day as HH:MM, or empty for no morning summary")
+		return
+	}
+	if err := a.SetNotifications(in.Enabled, in.Morning); err != nil {
+		writeHookError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

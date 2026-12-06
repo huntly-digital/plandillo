@@ -62,8 +62,8 @@ type Workspaces struct {
 	postgresDSN string
 	loc         *time.Location
 	build       func(context.Context, *service.Service, *events.Bus) http.Handler
-	push        *push.Push       // nil unless PLANDILLO_PUSH=on
-	agentDone   func(store.Task) // desktop notifications; nil unless the desktop application hosts the server
+	push        *push.Push                      // nil unless PLANDILLO_PUSH=on
+	agentDone   func(slug string, t store.Task) // desktop notifications; nil unless the desktop application hosts the server
 
 	tokens  tokenIndex
 	mu      sync.Mutex

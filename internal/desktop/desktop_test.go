@@ -75,3 +75,56 @@ func TestAutostartRoundTrip(t *testing.T) {
 		t.Fatalf("without SetAutostart: %d, want 404", rec.Code)
 	}
 }
+
+func TestConnectMapsTheErrorKind(t *testing.T) {
+	var got string
+	var fail error
+	app := &App{Connect: func(u string) error { got = u; return fail }}
+	h := app.Handler()
+	if rec := post(h, "/connect", `{"url":"https://plan.example.com"}`); rec.Code != 204 || got != "https://plan.example.com" {
+		t.Fatalf("ok: %d %q", rec.Code, got)
+	}
+	fail = BadAddress("use https")
+	if rec := post(h, "/connect", `{"url":"http://plan.example.com"}`); rec.Code != 400 || !strings.Contains(rec.Body.String(), `"use https"`) {
+		t.Fatalf("bad address: %d %s", rec.Code, rec.Body)
+	}
+	fail = errors.New("window gone")
+	if rec := post(h, "/connect", `{"url":"https://plan.example.com"}`); rec.Code != 500 {
+		t.Fatalf("other error: %d %s", rec.Code, rec.Body)
+	}
+	if rec := post((&App{}).Handler(), "/connect", `{"url":"https://plan.example.com"}`); rec.Code != 404 {
+		t.Fatalf("without Connect: %d, want 404", rec.Code)
+	}
+}
+
+func TestNotificationsRoundTripAndMorningFormat(t *testing.T) {
+	enabled, morning := true, ""
+	app := &App{Version: "1", Notifications: func() (bool, string) { return enabled, morning },
+		SetNotifications: func(e bool, m string) error { enabled, morning = e, m; return nil }}
+	h := app.Handler()
+	if rec := post(h, "/notifications", `{"enabled":false,"morning":"09:30"}`); rec.Code != 204 || enabled || morning != "09:30" {
+		t.Fatalf("set: %d enabled=%v morning=%q", rec.Code, enabled, morning)
+	}
+	b, _ := json.Marshal(app.Info())
+	if string(b) != `{"version":"1","notifications":{"enabled":false,"morning":"09:30"}}` {
+		t.Fatalf("info %s", b)
+	}
+	for _, bad := range []string{"9am", "24:00", "09:60", "0930"} {
+		if rec := post(h, "/notifications", `{"enabled":true,"morning":"`+bad+`"}`); rec.Code != 400 {
+			t.Errorf("%q accepted: %d", bad, rec.Code)
+		}
+	}
+	if rec := post(h, "/notifications", `{"enabled":true,"morning":""}`); rec.Code != 204 || !enabled || morning != "" {
+		t.Fatalf("clear morning: %d enabled=%v morning=%q", rec.Code, enabled, morning)
+	}
+	if rec := post((&App{}).Handler(), "/notifications", `{"enabled":true}`); rec.Code != 404 {
+		t.Fatalf("without SetNotifications: %d, want 404", rec.Code)
+	}
+	// A refusal the user can act on reaches the page as its text, not as a server failure.
+	app.SetNotifications = func(bool, string) error {
+		return Refused("notifications are turned off for Plandillo in the system settings")
+	}
+	if rec := post(h, "/notifications", `{"enabled":true,"morning":""}`); rec.Code != 400 || !strings.Contains(rec.Body.String(), "turned off for Plandillo") {
+		t.Fatalf("refused: %d %s", rec.Code, rec.Body)
+	}
+}
