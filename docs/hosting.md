@@ -73,6 +73,17 @@ On the first run with an empty database Plandillo asks for your name and a first
 
 SQLite creates new database directories with mode 0700 and database, WAL and backup files with owner-only permissions on Unix. Restrict older backup files and their parent directories before moving or restoring them. On Windows, store these files in a directory whose ACL grants access only to the Plandillo account and trusted administrators.
 
+## Desktop app (macOS)
+
+`Plandillo.app` is the same server and UI in a window. It keeps its board in `~/Library/Application Support/Plandillo` (database, backups, `settings.json`, `logs/desktop.log`) and listens on `http://127.0.0.1:7777` while it runs, so agents connect to `http://localhost:7777/mcp` exactly as with Docker. Closing the window hides it; the app stays in the menu bar (open, today, new task, copy the MCP address, quit) and in the Dock, where a badge counts today's open tasks while notifications are on. When another Plandillo already owns port 7777, the app's own server takes the next free port and the app offers to show that board in its window instead of its own. **Copy MCP address** always copies the app's own local board (`http://127.0.0.1:<port>/mcp`, so not 7777 in that case) and does nothing while another board is shown: agents for that board connect to its own address. **Settings → Application** has launch at login, system notifications (an agent finished a task; an optional morning summary at a time you choose) and **Server**: the https address of a self-hosted installation to show instead of the local board. The local server keeps running, and the menu bar's **Local board** switches back; the Dock badge and the morning summary count the local board only and pause while a server is set. Build it from source with `make desktop` (Xcode command line tools); signed releases follow once the Apple signing secrets are in place.
+
+What differs from the Docker installation:
+
+- **Moving a board.** Quit the app, copy `./data/plandillo.db` from the Docker installation into the app's folder (or the other way round) and start again; both are local-mode databases. A self-hosted database cannot be opened by the app: its mode is pinned at first start.
+- **Downloads.** The window cannot save files, so exports and backup downloads need **Board → Open in browser**, which opens the same board in your browser.
+- **Code Mode** needs the isolated runner of the Docker image and is unavailable in the app; the individual MCP tools work as usual.
+- **Logs** are in `logs/desktop.log` next to the database, not in Docker.
+
 ## Configuration
 
 Settings are read from `.env` (see [the example settings](../.env.example)). Only `PLANDILLO_*` names are read. The server refuses to start while a `DOCKET_*` variable is set, a `docket.db` sits in `/data` without `PLANDILLO_DB`, or PostgreSQL holds `docket_` schemas, and its message names the rename to make.

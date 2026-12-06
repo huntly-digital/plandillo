@@ -67,6 +67,8 @@ Choose one of two installations:
 
 Either way, the last step is the same: connect your agent and check that its first call reaches the board through MCP.
 
+On a Mac the local board can also run as a desktop app with the same address and MCP endpoint: see [Desktop app](docs/hosting.md#desktop-app-macos).
+
 ### Install with your agent
 
 Copy this prompt into Claude Code, Codex or another agent that can run commands. The agent asks which installation you want, follows this README and stops at the steps only you can do, such as approving access in the browser.

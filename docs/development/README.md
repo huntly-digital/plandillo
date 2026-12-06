@@ -15,6 +15,7 @@ Go tests open a port on localhost. Run `make help` for every target:
 |---|---|
 | `make web` | Frontend build: `tsc --noEmit` and `vite build` into `internal/web/dist` |
 | `make build` | Builds `bin/plandillo` with the UI embedded |
+| `make desktop`, `make desktop-check` | `bin/Plandillo.app`, the macOS desktop app (Wails v3, cgo, ad-hoc signed; `VERSION=…` sets the version) / `go vet` with the `desktop` tag |
 | `make test` | Backend tests (`go test ./...`) |
 | `make test-postgres` | Same domain, auth, REST and MCP tests against PostgreSQL; requires `PLANDILLO_TEST_POSTGRES_DSN` |
 | `make typecheck`, `make knip`, `make i18n` | Frontend checks (`make i18n`: every Russian string has an English and Ukrainian entry) |
@@ -53,7 +54,8 @@ landing/            public Plandillo website, built separately from the planner
 cmd/plandillo       entry point: config.Load, signal context, net.Listen, server.Run; code-runner/code-eval subcommands
 internal/server     wiring: storage, workspaces, HTTP server, graceful shutdown, housekeeping (daily backup and call-log cleanup);
                     Run(ctx, cfg, ln, opts) also serves the desktop app in-process
-internal/desktop    the desktop app's server side without Wails: the desktop field of /api/auth/me and the /api/desktop routes
+internal/desktop    the desktop app without Wails: the desktop field of /api/auth/me, the /api/desktop routes, settings, port choice, address checks
+cmd/plandillo-desktop  the macOS app (Wails v3, //go:build desktop): window, menus, tray, notifications around server.Run; desktop/darwin has the bundle files
 internal/database   SQLite/PostgreSQL connections, SQL dialect boundary and schema locks
 internal/store      task queries, SQLite/PostgreSQL migrations and SQLite backups
 internal/service    domain rules, validation, activity, events, MCP settings
