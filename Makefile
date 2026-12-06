@@ -2,7 +2,9 @@
 IMAGE := plandillo:local
 NAME  := plandillo
 
-.PHONY: help install web build cli test test-postgres lint typecheck knip i18n check release-rehearsal dev-api dev-web image rebuild stop logs clean
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+
+.PHONY: help install web build cli desktop desktop-check test test-postgres lint typecheck knip i18n check release-rehearsal dev-api dev-web image rebuild stop logs clean
 
 help: ## список целей
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -18,6 +20,13 @@ build: web ## бинарь bin/plandillo с вшитым UI
 
 cli: ## bin/plandillo-cli: инструменты доски из shell, без сервера и UI
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/plandillo-cli ./cmd/plandillo-cli
+
+desktop: web ## bin/Plandillo.app: desktop-приложение (Wails, cgo) с ad-hoc подписью; VERSION=… задаёт версию
+	CGO_ENABLED=1 go build -tags desktop,production -trimpath -ldflags="-s -w -X plandillo/internal/service.Version=$(VERSION)" -o bin/plandillo-desktop ./cmd/plandillo-desktop
+	desktop/darwin/bundle.sh bin/plandillo-desktop $(VERSION)
+
+desktop-check: ## go vet desktop-приложения (тег desktop, без сборки UI)
+	go vet -tags desktop ./cmd/plandillo-desktop ./internal/desktop
 
 test: ## тесты бэкенда (HTTP-тесты открывают порт на localhost)
 	go test ./...
