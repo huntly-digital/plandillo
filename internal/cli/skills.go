@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -10,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"plandillo/internal/atomicfile"
 	"plandillo/skills"
 )
 
@@ -155,7 +155,7 @@ func (a *app) skills(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
-		if err := writeAtomic(path, []byte(body), 0o644); err != nil {
+		if err := atomicfile.Write(path, []byte(body), 0o644); err != nil {
 			return err
 		}
 		updated = append(updated, path)
@@ -178,27 +178,4 @@ func (a *app) skillsLine() string {
 		return "up to date"
 	}
 	return fmt.Sprintf("%d to update in %s (plandillo-cli skills update)", n, strings.Join(dirs, ", "))
-}
-
-// writeAtomic replaces path through a temporary file in the same folder, so a reader never sees half a file.
-func writeAtomic(path string, data []byte, perm os.FileMode) error {
-	f, err := os.CreateTemp(filepath.Dir(path), ".plandillo-*")
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(data)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Chmod(f.Name(), perm)
-	}
-	if err == nil {
-		err = os.Rename(f.Name(), path)
-	}
-	if err != nil {
-		_ = os.Remove(f.Name())
-		return errors.Join(fmt.Errorf("write %s", path), err)
-	}
-	return nil
 }

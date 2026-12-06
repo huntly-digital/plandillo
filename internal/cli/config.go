@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"golang.org/x/oauth2"
+
+	"plandillo/internal/atomicfile"
 )
 
 const defaultURL = "http://localhost:7777"
@@ -73,7 +75,7 @@ func (a *app) saveConfig(cfg *config) error {
 	if err != nil {
 		return err
 	}
-	return writeAtomic(path, b, 0o600)
+	return atomicfile.Write(path, b, 0o600)
 }
 
 // target picks the board: --url, PLANDILLO_URL, the saved sign-in, then the local default.
