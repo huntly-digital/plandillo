@@ -81,6 +81,8 @@ What differs from the Docker installation:
 
 - **Moving a board.** Quit the app, copy `./data/plandillo.db` from the Docker installation into the app's folder (or the other way round) and start again; both are local-mode databases. A self-hosted database cannot be opened by the app: its mode is pinned at first start.
 - **Downloads.** The window cannot save files, so exports and backup downloads need **Board → Open in browser**, which opens the same board in your browser.
+- **Passkeys.** The window cannot use them: when it shows a self-hosted server, its sign-in page offers the password (and the authenticator code) only, and keys are added in a browser.
+- **Sessions.** On a self-hosted server, the app's session appears in **Settings → Security** with a Safari-like User-Agent that ends in `Plandillo/<version>`.
 - **Code Mode** needs the isolated runner of the Docker image and is unavailable in the app; the individual MCP tools work as usual.
 - **Logs** are in `logs/desktop.log` next to the database, not in Docker.
 
