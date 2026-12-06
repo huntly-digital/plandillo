@@ -3,6 +3,7 @@
 import { type ChangeEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api, errText, errorKind, useMe } from './api'
+import { isDesktop } from './desktop'
 import { Icon } from './icons'
 import { PasskeyLogin } from './Passkeys'
 import { PlandilloLogo } from './PlandilloLogo'
@@ -53,10 +54,11 @@ function BrandPanel() {
   )
 }
 
-// Every guest screen: the form column on the left, the brand panel on wide screens.
+// Every guest screen: the form column on the left, the brand panel on wide screens (not in the desktop app, which also
+// keeps its top 36 px for the window's traffic lights).
 function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen pt-(--titlebar)">
       <main className="flex min-w-0 flex-[1_1_520px] flex-col gap-6 px-5 pt-5 pb-6 sm:px-10 sm:py-7">
         <div className="flex items-center justify-between gap-3"><PlandilloLogo /><LangSwitch /></div>
         <div className="flex flex-1 items-center justify-center">
@@ -64,7 +66,7 @@ function AuthShell({ children }: { children: ReactNode }) {
         </div>
         <a href={GITHUB} target="_blank" rel="noopener noreferrer" className="self-center text-[12.5px] text-t3 hover:text-t2">{tr('Plandillo — открытый код на GitHub')}</a>
       </main>
-      <BrandPanel />
+      {!isDesktop && <BrandPanel />}
     </div>
   )
 }
@@ -255,7 +257,7 @@ function Guest({ path, saved }: { path: string; saved: Saved }) {
     }
     return <AuthShell><Heading title={tr('Регистрация сейчас недоступна')} text={tr('Нет аккаунта? Попросите приглашение у администратора сервера.')} />{backToLogin()}</AuthShell>
   }
-  return <Login open={policy.data?.mode === 'open'} passkeys={policy.data?.passkeys === true} />
+  return <Login open={policy.data?.mode === 'open'} passkeys={policy.data?.passkeys === true && !isDesktop} /> // WKWebView has no passkeys
 }
 
 function SaveCode({ code, onDone }: { code: string; onDone: () => void }) {

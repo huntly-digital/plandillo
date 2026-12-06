@@ -122,3 +122,7 @@ html[data-density='compact'] .row-btn { width: 28px; height: 28px; }
 html[data-density='compact'] .card-pad { padding-top: 6px; padding-bottom: 6px; gap: 4px; }
 /* Settings → Appearance → Task keys: hidden in lists, on cards and in search; the task panel keeps its key. */
 html[data-keys='hide'] .task-key { display: none; }
+/* The desktop app's window (main.tsx): no rubber-band bounce behind the page, and a strip under the traffic lights
+   where the window is dragged, 36 screen points whatever the Scale (so divided by the zoom). */
+html { --titlebar: 0px; }
+html[data-desktop] { overscroll-behavior: none; --titlebar: calc(2.25rem / var(--zoom, 1)); }

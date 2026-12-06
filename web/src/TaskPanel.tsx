@@ -107,7 +107,7 @@ export function TaskPanel({ code, mode }: { code: string; mode: 'drawer' | 'page
   const body = <PanelBody code={code} mode={mode} onClose={close} />
   if (mode === 'page') return <section className="flex w-full grow flex-col bg-sf" aria-label={tr('Задача {code}', { code })}>{body}</section>
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-end overflow-y-auto bg-black/50" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div className="fixed inset-x-0 top-(--titlebar) bottom-0 z-50 flex items-stretch justify-end overflow-y-auto bg-black/50" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <section className="flex w-full max-w-[700px] flex-col overflow-y-auto border-l border-ln bg-sf shadow-pop" role="dialog" aria-label={tr('Задача {code}', { code })} data-drawer ref={trap} tabIndex={-1}>{body}</section>
     </div>
   )

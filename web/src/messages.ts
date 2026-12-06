@@ -977,4 +977,9 @@ export const MESSAGES: Record<string, [en: string, uk: string]> = {
   'Не удалось прочитать изображение': ['Could not read the image', 'Не вдалося прочитати зображення'],
   'Изображения': ['Images', 'Зображення'],
   'Открыть изображение': ['Open the image', 'Відкрити зображення'],
+  'Приложение Plandillo': ['Plandillo app', 'Застосунок Plandillo'],
+  'Автозапуск при входе': ['Launch at login', 'Автозапуск під час входу'],
+  'Утренняя сводка': ['Morning summary', 'Ранкове зведення'],
+  'Подключиться': ['Connect', 'Підключитися'],
+  'Доступна новая версия {v}': ['New version {v} is available', 'Доступна нова версія {v}'],
 }

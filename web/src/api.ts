@@ -91,7 +91,10 @@ export type Registration = 'open' | 'invite' | 'closed'
 type Recovery = { recovery_code: string }
 /** A newer stable release, sent only to whoever can update the server (the owner, or an administrator). */
 export type ServerUpdate = { version: string; url: string; docker: boolean }
-export type Me = { mode: 'local' | 'selfhost'; setup?: boolean; user?: AuthUser; version?: string; update?: ServerUpdate }
+/** The desktop app around this page (internal/desktop); absent in a browser and on a remote installation opened in the app.
+ * autostart is absent when the platform has no launch-at-login; morning is "HH:MM" local time of the summary, "" = none. */
+type Desktop = { version: string; autostart?: boolean; notifications?: { enabled: boolean; morning: string } }
+export type Me = { mode: 'local' | 'selfhost'; setup?: boolean; user?: AuthUser; version?: string; update?: ServerUpdate; desktop?: Desktop }
 type BackupFile = { name: string; size: number; created_at: string }
 type Backups = { available: boolean; keep?: number; backups: BackupFile[] }
 export type AdminInvite = { id: number; created_at: string; expires_at: string }
@@ -397,6 +400,10 @@ export const api = {
   pushState: (endpoint: string) => req<{ enabled: boolean; public_key?: string; subscription?: PushSettings }>('GET', '/api/push', undefined, undefined, endpoint ? { 'X-Push-Endpoint': endpoint } : undefined),
   savePush: (b: PushSettings) => req<void>('PUT', '/api/push', b),
   removePush: (endpoint: string) => req<void>('DELETE', '/api/push', { endpoint }),
+  // The desktop app's own settings (same origin only, 204 on success); connect switches the window to a remote installation.
+  desktopAutostart: (enabled: boolean) => req<void>('POST', '/api/desktop/autostart', { enabled }),
+  desktopNotifications: (enabled: boolean, morning: string) => req<void>('POST', '/api/desktop/notifications', { enabled, morning }),
+  desktopConnect: (url: string) => req<void>('POST', '/api/desktop/connect', { url }),
   projects: () => listPages<Project>('/api/projects?include_archived=1'),
   // lang names the new project's default statuses in the interface language.
   createProject: (b: { name: string; key?: string; icon?: string; icon_png?: string; color?: string }) => req<Project>('POST', '/api/projects', { ...b, lang: getLang() }),

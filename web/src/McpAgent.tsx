@@ -85,7 +85,8 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 
 export function McpAgent() {
   const [client, setClient] = useState<Client>('Claude Code')
-  const [method, setMethod] = useState<Method>(location.origin + '/mcp' === local ? 'plugin' : 'workspace')
+  // The desktop app opens the local board as http://127.0.0.1:7777.
+  const [method, setMethod] = useState<Method>(/^http:\/\/(localhost|127\.0\.0\.1):7777$/.test(location.origin) ? 'plugin' : 'workspace')
   const [codeMode, setCodeMode] = useState(false)
   const [agentName, setAgentName] = useState('')
   const [windows, setWindows] = useState(() => navigator.userAgent.includes('Windows'))

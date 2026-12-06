@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { isDesktop } from './desktop'
 import { Icon } from './icons'
 import { tr } from './i18n'
 
@@ -51,7 +52,8 @@ export function HtmlFrame({ title, html, version }: { title: string; html: strin
         {version !== undefined && <span className="text-t3">{tr('версия {n}', { n: version })}</span>}
         <span className="grow" />
         <span className="text-t3">{tr('HTML, выполняется в песочнице')}</span>
-        <button type="button" className="font-medium text-act hover:underline" onClick={() => openHTML(html)}>{tr('Открыть отдельно')}</button>
+        {/* The desktop app's WebView cannot open a blob URL anywhere. */}
+        {!isDesktop && <button type="button" className="font-medium text-act hover:underline" onClick={() => openHTML(html)}>{tr('Открыть отдельно')}</button>}
       </figcaption>
       <HtmlPreview title={title} html={html} />
     </figure>

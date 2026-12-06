@@ -39,7 +39,7 @@ export function appPath(pathname: string) {
 
 /** An API path in this document's workspace: /api/projects → /api/workspaces/<slug>/projects. */
 export function workspaceApi(path: string) {
-  if (!workspaceSlug || !path.startsWith('/api/') || /^\/api\/(auth|admin|users|workspaces)(?:\/|$)/.test(path))
+  if (!workspaceSlug || !path.startsWith('/api/') || /^\/api\/(auth|admin|users|workspaces|desktop)(?:\/|$)/.test(path))
     return path
   return path.replace('/api/', `/api/workspaces/${workspaceSlug}/`)
 }

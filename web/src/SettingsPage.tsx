@@ -14,7 +14,7 @@ import { Link } from './router'
 import { ACCENTS, DATES, DENSITIES, FONTS, KEYS, RADII, SCALES, STARTS, type ThemePref, WEIGHTS, useLookPref } from './theme'
 import { AccountSection, Users } from './Users'
 import { WorkspaceGeneral, WorkspaceList } from './Workspaces'
-import { Avatar, ErrorState, MENUITEM, MENUSEP, Menu, SettingsRow, SettingsSection, SkeletonRows, btn, btnPri, cap, textInput } from './ui'
+import { Avatar, ErrorState, MENUITEM, MENUSEP, Menu, SettingsRow, SettingsSection, SkeletonRows, Toggle, btn, btnPri, cap, textInput } from './ui'
 
 export const THEMES: { id: ThemePref; icon: string; label: string }[] = [
   { id: 'light', icon: 'sun', label: 'Светлая' },
@@ -354,12 +354,18 @@ function Appearance({ theme, onTheme }: { theme: ThemePref; onTheme: (t: ThemePr
 const PULL_IMAGE = 'docker pull ghcr.io/huntly-digital/plandillo:latest'
 
 /** A newer release than this server runs: what to do to update, the way this server was installed. */
-function UpdateRow({ update }: { update: ServerUpdate }) {
+function UpdateRow({ update, desktop }: { update: ServerUpdate; desktop?: boolean }) {
   const [copied, setCopied] = useState(false)
   const copy = () => void navigator.clipboard?.writeText(PULL_IMAGE).then(() => {
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }, () => {})
+  // The desktop app updates itself from the release: the link opens in the system browser (main.tsx).
+  if (desktop) return (
+    <SettingsRow label={tr('Доступна новая версия {v}', { v: update.version })}>
+      <div><a className={btn} href={update.url} target="_blank" rel="noopener noreferrer"><Icon name="download" size={15} />{tr('Скачать и что нового')}</a></div>
+    </SettingsRow>
+  )
   return (
     <SettingsRow label={tr('Доступна версия {v}', { v: update.version })} hint={(update.docker
       ? tr('Скачайте новый образ и перезапустите контейнер той же командой или docker compose up -d. Данные в /data останутся.')
@@ -376,18 +382,68 @@ function UpdateRow({ update }: { update: ServerUpdate }) {
   )
 }
 
+/** The desktop app's own settings (me.desktop): the app saves them, then /api/auth/me shows the result. */
+function DesktopRows({ desktop }: { desktop: NonNullable<Me['desktop']> }) {
+  const qc = useQueryClient()
+  const refetch = () => qc.invalidateQueries({ queryKey: ['me'] })
+  const autostart = useMutation({ mutationFn: api.desktopAutostart, onSuccess: refetch })
+  const notify = useMutation({ mutationFn: ([enabled, morning]: [boolean, string]) => api.desktopNotifications(enabled, morning), onSuccess: refetch })
+  const connect = useMutation({ mutationFn: api.desktopConnect }) // on success the window navigates to the new server
+  const n = desktop.notifications
+  const [time, setTime] = useState(n?.morning ?? '')
+  const [url, setUrl] = useState('')
+  const error = (e: unknown) => <p className="text-[13px] text-rd" role="alert">{errText(e)}</p>
+  return (
+    <>
+      <SettingsRow label={tr('Приложение Plandillo')}><span className="font-mono text-sm">{desktop.version}</span></SettingsRow>
+      {desktop.autostart !== undefined && (
+        <SettingsRow label={tr('Автозапуск при входе')}>
+          <div><Toggle label={tr('Автозапуск при входе')} on={desktop.autostart} disabled={autostart.isPending} onChange={(v) => autostart.mutate(v)} /></div>
+          {autostart.isError && error(autostart.error)}
+        </SettingsRow>
+      )}
+      {n && (
+        <SettingsRow label={tr('Уведомления')} hint={n.enabled ? tr('План на сегодня в выбранное время, по часам этого устройства.') : undefined}>
+          <div className="flex flex-wrap items-center gap-3">
+            <Toggle label={tr('Уведомления')} on={n.enabled} disabled={notify.isPending} onChange={(v) => notify.mutate([v, time])} />
+            {n.enabled && (
+              <label className="flex items-center gap-2 text-sm">{tr('Утренняя сводка')}
+                <input type="time" className={textInput + ' w-32'} value={time} disabled={notify.isPending} onChange={(e) => setTime(e.target.value)}
+                  onBlur={() => { if (time !== n.morning) notify.mutate([true, time]) }} />
+              </label>
+            )}
+          </div>
+          {notify.isError && error(notify.error)}
+        </SettingsRow>
+      )}
+      <SettingsRow label={tr('Сервер')}>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (url.trim() && !connect.isPending) connect.mutate(url.trim()) }}>
+          <input className={textInput} inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://plan.example.com" value={url} onChange={(e) => setUrl(e.target.value)} aria-label={tr('Сервер')} />
+          <button type="submit" className={btnPri} disabled={!url.trim() || connect.isPending}>{tr('Подключиться')}</button>
+        </form>
+        {connect.isError && error(connect.error)}
+      </SettingsRow>
+    </>
+  )
+}
+
 function AppInfo() {
+  const desktop = useMe().data?.desktop
   return (
     <>
       <SettingsSection title={tr('Это устройство')}>
-        <SettingsRow label={tr('Установка')} hint={tr('Plandillo работает как отдельное приложение, без вкладки браузера.')}>
-          <div><InstallPlandillo fallback={<span className="text-sm text-t2">{tr('Установка недоступна в этом браузере или уже выполнена.')}</span>} /></div>
-        </SettingsRow>
-        <SettingsRow label={tr('На iPhone и iPad')}>
-          <p className="text-sm text-t2">{tr('Откройте Plandillo в Safari, нажмите «Поделиться» и выберите «На экран Домой».')}</p>
-        </SettingsRow>
+        {desktop ? <DesktopRows desktop={desktop} /> : (
+          <>
+            <SettingsRow label={tr('Установка')} hint={tr('Plandillo работает как отдельное приложение, без вкладки браузера.')}>
+              <div><InstallPlandillo fallback={<span className="text-sm text-t2">{tr('Установка недоступна в этом браузере или уже выполнена.')}</span>} /></div>
+            </SettingsRow>
+            <SettingsRow label={tr('На iPhone и iPad')}>
+              <p className="text-sm text-t2">{tr('Откройте Plandillo в Safari, нажмите «Поделиться» и выберите «На экран Домой».')}</p>
+            </SettingsRow>
+          </>
+        )}
       </SettingsSection>
-      <Notifications />
+      {!desktop && <Notifications />}
       <SettingsSection title={tr('Проект')}>
         <SettingsRow label={tr('Исходный код')}>
           <div><a className={btn} href="https://github.com/huntly-digital/plandillo" target="_blank" rel="noopener noreferrer"><Icon name="github" size={15} />GitHub</a></div>
@@ -409,7 +465,7 @@ function SystemInfo() {
         <span className="text-sm">{me?.mode === 'selfhost' ? tr('Свой сервер') : tr('Локально')}</span>
       </SettingsRow>
       {me?.version && <SettingsRow label={tr('Версия')} hint={tr('Сборка Plandillo на этом сервере.')}><span className="font-mono text-sm">{me.version}</span></SettingsRow>}
-      {me?.update && <UpdateRow update={me.update} />}
+      {me?.update && <UpdateRow update={me.update} desktop={!!me.desktop} />}
       <SettingsRow label={tr('Интеграции')} hint={tr('MCP, Code Mode, токен и доступ для агентов.')}>
         <div><Link to="/integrations" className={btn}><Icon name="plug" size={15} />{tr('Открыть интеграции')}</Link></div>
       </SettingsRow>

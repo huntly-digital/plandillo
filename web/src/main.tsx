@@ -37,11 +37,30 @@ import { hashKey } from '@tanstack/react-query'
 import { adoptRestoredMe, errorKind, offlineStamp } from './api'
 import { OFFLINE_MAX_AGE, persistOptions, wipeOfflineCache } from './offlineCache'
 import { reportUnsaved, startConnectionWatch } from './connection'
+import { isDesktop, openExternal } from './desktop'
 import { watchLaunchFiles } from './launchFile'
 import { router } from './router'
 
 startConnectionWatch()
 watchLaunchFiles()
+if (isDesktop) {
+  document.documentElement.dataset.desktop = ''
+  // The WebView ignores target="_blank" and a[download]: a link to another site or a file download opens in the system
+  // browser. A remote board's own pages need its session cookie, which only the WebView has, so they stay in the window.
+  const loopback = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname)
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element | null)?.closest?.('a[href]')
+    if (!(a instanceof HTMLAnchorElement) || !/^https?:$/.test(a.protocol)) return
+    const own = a.origin === location.origin, download = a.hasAttribute('download')
+    if (own && a.target !== '_blank' && !download) return
+    e.preventDefault()
+    if (own && !download && !loopback) location.assign(a.href)
+    else openExternal(a.href)
+  }, true)
+  // A file dropped outside a drop zone would replace the board with that file (WebKit navigates to it).
+  window.addEventListener('dragover', e => e.preventDefault())
+  window.addEventListener('drop', e => e.preventDefault())
+}
 // Another sign-in's leftovers (a different user on this device) go before anything is restored.
 void wipeOfflineCache(offlineStamp())
 

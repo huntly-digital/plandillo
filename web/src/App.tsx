@@ -2,6 +2,7 @@ import { Suspense, createContext, lazy, useContext, useEffect, useRef, useState 
 import { Outlet } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { type Project, useProfile, useProjects } from './api'
+import { isDesktop } from './desktop'
 import { Onboarding, isOnboarded } from './Onboarding'
 import { ImportDialog, NewProjectDialog, NewTaskDialog } from './Dialogs'
 import { type ImportFile, takeLaunchFile } from './launchFile'
@@ -126,9 +127,11 @@ export function App() {
   }, [projects.isSuccess])
   useEffect(() => { document.title = task ? `${task.toUpperCase()} · ${heading} · Plandillo` : heading === 'Plandillo' ? 'Plandillo' : `${heading} · Plandillo` }, [heading, task])
   if (profile.isPending || projects.isPending) return <div className="min-h-screen bg-bg" data-theme={theme.resolved} /> // avoid flashing the app before onboarding
-  if (setup === 'open') return <div className="min-h-screen bg-bg text-tx" data-theme={theme.resolved}><Onboarding hasProjects={!!active?.length} onDone={() => setSetup('done')} /></div>
+  if (setup === 'open') return <div className="min-h-screen bg-bg text-tx pt-(--titlebar)" data-theme={theme.resolved}><Onboarding hasProjects={!!active?.length} onDone={() => setSetup('done')} /></div>
   return (
-    <div className="min-h-screen flex items-stretch bg-bg text-tx" data-theme={theme.resolved}>
+    <div className="min-h-screen flex items-stretch bg-bg text-tx pt-(--titlebar)" data-theme={theme.resolved}>
+      {/* The desktop window's title bar is hidden: its top 36 px hold the traffic lights and drag the window, so nothing sits there. */}
+      {isDesktop && <div className="fixed inset-x-0 top-0 z-40 h-(--titlebar) bg-bg" aria-hidden="true" />}
       <Sidebar path={path} view={params.get('view')} overdue={path === '/' && params.get('focus') === 'overdue'} settings={section} rail={sidebar.rail} mobileOpen={sidebar.open} onClose={sidebar.close}
         onNewProject={() => { sidebar.close(); setNewProject(true) }} onSearch={() => { sidebar.close(); setSearch(true) }}
         onImport={() => { sidebar.close(); openImport() }} />
