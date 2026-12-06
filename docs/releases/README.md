@@ -1,6 +1,6 @@
 # Releases
 
-Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: GoReleaser publishes the server and plandillo-cli binaries with checksums, and `publish-image.yml` pushes the Docker image as `:X.Y.Z`, `:X.Y` and `:latest`. When `docs/releases/vX.Y.Z.md` exists, it becomes the release notes. Without it, GoReleaser writes the changelog from commit subjects. A tag with a suffix such as `-rc.1` publishes a GitHub pre-release and an image tagged with that version only, without `:latest` or `:X.Y`.
+Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: GoReleaser publishes the server and plandillo-cli binaries with checksums, and `publish-image.yml` pushes the Docker image as `:X.Y.Z`, `:X.Y` and `:latest`. When `docs/releases/vX.Y.Z.md` exists, it becomes the release notes. Without it, GoReleaser writes the changelog from commit subjects. A tag with a suffix such as `-rc.1` publishes a GitHub pre-release and an image tagged with that version only, without `:latest` or `:X.Y`. The `desktop-macos` job builds the macOS app and, when the five `MACOS_*` secrets are set (`MACOS_SIGN_P12` and `MACOS_NOTARY_KEY` hold the base64 of the `.p12` and `.p8` files, as GoReleaser expects), uploads `Plandillo-macos.zip` and `desktop-checksums.txt` to the same release with an attestation; without them the ad-hoc signed bundle stays a workflow artifact.
 
 ## Rehearse a release config change
 
@@ -18,7 +18,8 @@ It covers the builds, archives, checksums, release notes, the GitHub release wit
 
 - real token permissions: whether `HOMEBREW_TAP_GITHUB_TOKEN` can write to `huntly-digital/homebrew-tap`, or `GITHUB_TOKEN` can create the release;
 - `brew install` of the cask, signing and notarization with the Developer ID secrets;
-- the Docker image (`publish-image.yml`), the embedded UI (the rehearsal does not run `make web`), uncommitted code (only the config can come from the working tree).
+- the Docker image (`publish-image.yml`), the embedded UI (the rehearsal does not run `make web`), uncommitted code (only the config can come from the working tree);
+- the `desktop-macos` job of `release.yml` (the app build, its signing, notarization and upload): a plain workflow job on a macOS runner, outside GoReleaser.
 
 Never claim that a change to `.goreleaser.yaml` or the release workflow is verified without running the rehearsal on it and reading its `OK:` line. CI runs it (`release-rehearsal.yml`) when the config, the rehearsal files or `release.yml` change. Keep the GoReleaser version the same in `release.yml`, `ci.yml`, `release-rehearsal.yml` and the script; the script stops when `release.yml` differs.
 

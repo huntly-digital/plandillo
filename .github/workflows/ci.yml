@@ -54,7 +54,7 @@ jobs:
       - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-      - run: go test ./cmd/plandillo-cli ./internal/cli/...
+      - run: go test ./cmd/plandillo-cli ./internal/cli/... ./internal/desktop
       - uses: goreleaser/goreleaser-action@v7.3.0
         with:
           version: v2.20.3
@@ -63,6 +63,25 @@ jobs:
           v=$(dist/plandillo-cli version)
           echo "plandillo-cli version: $v"
           test -n "$v" && test "$v" != dev
+
+  # The macOS desktop app (Wails v3, cgo) must keep building; the ad-hoc signed bundle is kept for a week to try.
+  desktop:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version-file: web/package.json
+      - run: make install desktop-check desktop
+      - run: ditto -c -k --keepParent bin/Plandillo.app bin/Plandillo-macos-unsigned.zip
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Plandillo-macos-unsigned
+          path: bin/Plandillo-macos-unsigned.zip
+          retention-days: 7
 
   postgres:
     runs-on: ubuntu-latest

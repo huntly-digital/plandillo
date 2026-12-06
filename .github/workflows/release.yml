@@ -52,6 +52,78 @@ jobs:
         with:
           subject-checksums: dist/checksums.txt
 
+  # The macOS desktop app: a universal bundle, signed with the Developer ID and notarized when the five MACOS_*
+  # secrets are set. Without them the ad-hoc signed bundle is kept as a workflow artifact and never becomes a
+  # release asset: an unsigned app would only teach people to bypass Gatekeeper.
+  desktop-macos:
+    needs: binaries
+    runs-on: macos-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      SIGNED: ${{ secrets.MACOS_SIGN_P12 != '' }} # the secrets themselves reach only the signing step
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version-file: web/package.json
+      - run: make install web
+      - name: Build the universal bundle
+        env:
+          LDFLAGS: -s -w -X plandillo/internal/service.Version=${{ github.ref_name }}
+        run: |
+          CGO_ENABLED=1 GOARCH=arm64 go build -tags desktop,production -trimpath -ldflags "$LDFLAGS" -o bin/desktop-arm64 ./cmd/plandillo-desktop
+          CGO_ENABLED=1 GOARCH=amd64 go build -tags desktop,production -trimpath -ldflags "$LDFLAGS" -o bin/desktop-amd64 ./cmd/plandillo-desktop
+          lipo -create -output bin/plandillo-desktop bin/desktop-arm64 bin/desktop-amd64
+          desktop/darwin/bundle.sh bin/plandillo-desktop "${{ github.ref_name }}"
+      - name: Sign, notarize and staple
+        id: sign
+        if: env.SIGNED == 'true'
+        env: # MACOS_SIGN_P12 and MACOS_NOTARY_KEY hold the base64 of the .p12 and .p8 files, as GoReleaser reads them
+          MACOS_SIGN_P12: ${{ secrets.MACOS_SIGN_P12 }}
+          MACOS_SIGN_PASSWORD: ${{ secrets.MACOS_SIGN_PASSWORD }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+        run: |
+          keychain="$RUNNER_TEMP/sign.keychain-db"
+          security create-keychain -p "" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "" "$keychain"
+          echo "$MACOS_SIGN_P12" | base64 --decode > "$RUNNER_TEMP/sign.p12"
+          security import "$RUNNER_TEMP/sign.p12" -k "$keychain" -P "$MACOS_SIGN_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "" "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity=$(security find-identity -v -p codesigning "$keychain" | awk -F'"' 'NR==1 {print $2}')
+          codesign --force --deep --options runtime --timestamp --sign "$identity" bin/Plandillo.app
+          echo "$MACOS_NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          ditto -c -k --keepParent bin/Plandillo.app bin/Plandillo-macos.zip
+          xcrun notarytool submit bin/Plandillo-macos.zip --issuer "$MACOS_NOTARY_ISSUER_ID" --key-id "$MACOS_NOTARY_KEY_ID" --key "$RUNNER_TEMP/notary.p8" --wait --timeout 20m
+          xcrun stapler staple bin/Plandillo.app
+          ditto -c -k --keepParent bin/Plandillo.app bin/Plandillo-macos.zip
+          (cd bin && shasum -a 256 Plandillo-macos.zip > desktop-checksums.txt)
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - if: steps.sign.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" bin/Plandillo-macos.zip bin/desktop-checksums.txt --clobber
+      - if: steps.sign.outputs.signed == 'true'
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-checksums: bin/desktop-checksums.txt
+      - if: steps.sign.outputs.signed != 'true'
+        run: ditto -c -k --keepParent bin/Plandillo.app bin/Plandillo-macos-unsigned.zip
+      - if: steps.sign.outputs.signed != 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Plandillo-macos-unsigned
+          path: bin/Plandillo-macos-unsigned.zip
+
   image:
     permissions:
       contents: read
