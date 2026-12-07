@@ -31,8 +31,10 @@ landing/            public Plandillo site (its own build and README)
 cmd/plandillo       entry point: config.Load, signal context, net.Listen, server.Run; code-runner/code-eval subcommands
 internal/server     wiring: storage, workspaces, HTTP server, graceful shutdown, housekeeping (daily backup, call-log cleanup);
                     Run(ctx, cfg, ln, opts) also serves the desktop app in-process (opts carry its hooks)
-internal/desktop    the desktop app without Wails: the desktop field of /api/auth/me, the /api/desktop routes, settings, port choice, address checks
-cmd/plandillo-desktop  the macOS app (Wails v3, //go:build desktop): window, menus, tray, notifications around server.Run; desktop/darwin has the bundle files
+internal/desktop    the desktop app without Wails: the desktop field of /api/auth/me, the /api/desktop routes, settings, port choice, address checks,
+                    the self-updater (release download, checksum and signature check, bundle swap)
+cmd/plandillo-desktop  the macOS app (Wails v3, //go:build desktop): window, menus, tray, notifications, relaunch after an update around server.Run;
+                    desktop/darwin has the bundle files
 cmd/plandillo-cli   plandillo-cli: board tools from a shell (internal/cli, an MCP client; no server or UI inside; docs/cli.md);
                     its installers live in internal/cli/installer and the board serves them at /api/cli/install.{sh,ps1}
 internal/database   SQLite/PostgreSQL connections, SQL dialect boundary and schema locks

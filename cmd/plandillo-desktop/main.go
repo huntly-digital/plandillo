@@ -18,11 +18,14 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -101,6 +104,7 @@ type desktopApp struct {
 	cancel       context.CancelFunc
 	done         chan error // server.Run's result
 	morningReset chan struct{}
+	updating     atomic.Bool // an update is downloading or installed, until the relaunch
 }
 
 func (d *desktopApp) run() error {
@@ -125,10 +129,13 @@ func (d *desktopApp) run() error {
 		Notifications:    func() (bool, string) { s := d.current(); return s.Notifications, s.Morning },
 		SetNotifications: d.setNotifications,
 	}
+	exe, _ := os.Executable()
+	if bundle := desktop.BundlePath(exe); bundle != "" { // a terminal build has no bundle to replace
+		hooks.Update = func(version string) error { return d.installUpdate(version, bundle) }
+	}
 
 	d.dock = dock.New()
 	services := []application.Service{application.NewService(d.dock)}
-	exe, _ := os.Executable()
 	if runtime.GOOS != "darwin" || strings.Contains(exe, ".app/Contents/MacOS/") { // macOS needs a bundle identifier
 		d.notifier = notifications.New()
 		services = append(services, application.NewService(d.notifier))
@@ -256,6 +263,37 @@ func (d *desktopApp) stopServer() {
 	case <-time.After(10 * time.Second):
 		slog.Error("embedded server did not stop in 10 s")
 	}
+}
+
+// installUpdate replaces the bundle with the release and relaunches the app once the page has its 204. One at a
+// time: a second click while the first downloads (the page remounts the row with its button) must not start a
+// second swap.
+func (d *desktopApp) installUpdate(version, bundle string) error {
+	if !d.updating.CompareAndSwap(false, true) {
+		return desktop.Refused("an update is already installing")
+	}
+	if err := desktop.InstallUpdate(context.Background(), version, bundle); err != nil {
+		d.updating.Store(false)
+		return err
+	}
+	slog.Info("updated, relaunching", "version", version, "app", bundle)
+	go func() {
+		time.Sleep(time.Second)
+		d.relaunch(bundle)
+	}()
+	return nil
+}
+
+// relaunch starts the bundle once this process is gone: a second instance started while this one still runs would
+// only hand over to it (SingleInstance) and exit. The helper outlives this process in its own session.
+// shortcut: macOS only (open, Setsid); Windows and Linux need their own relaunch.
+func (d *desktopApp) relaunch(bundle string) {
+	cmd := exec.Command("/bin/sh", "-c", `while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec open "$2"`, "relaunch", strconv.Itoa(os.Getpid()), bundle)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		slog.Error("relaunch", "err", err)
+	}
+	d.app.Quit()
 }
 
 func (d *desktopApp) windowOptions() application.WebviewWindowOptions {

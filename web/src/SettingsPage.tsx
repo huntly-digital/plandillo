@@ -354,16 +354,27 @@ function Appearance({ theme, onTheme }: { theme: ThemePref; onTheme: (t: ThemePr
 const PULL_IMAGE = 'docker pull ghcr.io/huntly-digital/plandillo:latest'
 
 /** A newer release than this server runs: what to do to update, the way this server was installed. */
-function UpdateRow({ update, desktop }: { update: ServerUpdate; desktop?: boolean }) {
+function UpdateRow({ update, desktop }: { update: ServerUpdate; desktop?: Me['desktop'] }) {
   const [copied, setCopied] = useState(false)
   const copy = () => void navigator.clipboard?.writeText(PULL_IMAGE).then(() => {
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }, () => {})
-  // The desktop app updates itself from the release: the link opens in the system browser (main.tsx).
+  // The app replaces itself with the release and relaunches; after the 204 this page dies with the old process.
+  // Without the route (a terminal build) only the release link is left; it opens in the system browser (main.tsx).
+  const install = useMutation({ mutationFn: api.desktopUpdate })
   if (desktop) return (
-    <SettingsRow label={tr('Доступна новая версия {v}', { v: update.version })}>
-      <div><a className={btn} href={update.url} target="_blank" rel="noopener noreferrer"><Icon name="download" size={15} />{tr('Скачать и что нового')}</a></div>
+    <SettingsRow label={tr('Доступна новая версия {v}', { v: update.version })}
+      hint={desktop.update ? tr('Приложение скачает новую версию, проверит её и заменит себя, затем запустится снова. Доска и настройки останутся.') : undefined}>
+      <div className="flex flex-wrap items-center gap-2">
+        {desktop.update && (
+          <button type="button" className={btnPri} disabled={install.isPending || install.isSuccess} onClick={() => install.mutate(update.version)}>
+            <Icon name="download" size={15} />{install.isSuccess ? tr('Перезапускаем…') : install.isPending ? tr('Обновляем…') : tr('Обновить и перезапустить')}
+          </button>
+        )}
+        <a className={btn} href={update.url} target="_blank" rel="noopener noreferrer">{desktop.update ? tr('Что нового') : <><Icon name="download" size={15} />{tr('Скачать и что нового')}</>}</a>
+      </div>
+      {install.isError && <p className="text-[13px] text-rd" role="alert">{errText(install.error)}</p>}
     </SettingsRow>
   )
   return (
@@ -465,7 +476,7 @@ function SystemInfo() {
         <span className="text-sm">{me?.mode === 'selfhost' ? tr('Свой сервер') : tr('Локально')}</span>
       </SettingsRow>
       {me?.version && <SettingsRow label={tr('Версия')} hint={tr('Сборка Plandillo на этом сервере.')}><span className="font-mono text-sm">{me.version}</span></SettingsRow>}
-      {me?.update && <UpdateRow update={me.update} desktop={!!me.desktop} />}
+      {me?.update && <UpdateRow update={me.update} desktop={me.desktop} />}
       <SettingsRow label={tr('Интеграции')} hint={tr('MCP, Code Mode, токен и доступ для агентов.')}>
         <div><Link to="/integrations" className={btn}><Icon name="plug" size={15} />{tr('Открыть интеграции')}</Link></div>
       </SettingsRow>

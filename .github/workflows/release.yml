@@ -54,7 +54,8 @@ jobs:
 
   # The macOS desktop app: a universal bundle, signed with the Developer ID and notarized when the five MACOS_*
   # secrets are set. Without them the ad-hoc signed bundle is kept as a workflow artifact and never becomes a
-  # release asset: an unsigned app would only teach people to bypass Gatekeeper.
+  # release asset: an unsigned app would only teach people to bypass Gatekeeper. The app updates itself from the
+  # release assets Plandillo-macos.zip and desktop-checksums.txt (internal/desktop/update.go finds them by name).
   desktop-macos:
     needs: binaries
     runs-on: macos-latest

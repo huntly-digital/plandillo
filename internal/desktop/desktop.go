@@ -1,6 +1,6 @@
 // Package desktop is the server side of the desktop application that needs no Wails: what /api/auth/me reports
-// about the app, the /api/desktop routes its page calls, and the settings, port and address checks behind them.
-// cmd/plandillo-desktop fills App with the platform calls.
+// about the app, the /api/desktop routes its page calls, the settings, port and address checks behind them, and
+// the self-updater that swaps the app bundle for a release. cmd/plandillo-desktop fills App with the platform calls.
 package desktop
 
 import (
@@ -30,6 +30,9 @@ type App struct {
 	// morning summary as HH:MM, empty for none.
 	Notifications    func() (enabled bool, morning string)
 	SetNotifications func(enabled bool, morning string) error
+	// Update replaces the app with the given release (1.2.3) and relaunches it once the page has its answer; a
+	// Refused error says why the release cannot be installed. Nil where the app cannot replace itself.
+	Update func(version string) error
 }
 
 // Info is the desktop field of /api/auth/me.
@@ -37,6 +40,7 @@ type Info struct {
 	Version       string             `json:"version"`
 	Autostart     *bool              `json:"autostart,omitempty"`     // absent when the platform has no launch at login
 	Notifications *NotificationsInfo `json:"notifications,omitempty"` // absent when the platform has no notifications
+	Update        bool               `json:"update,omitempty"`        // the app can replace itself with a newer release
 }
 
 type NotificationsInfo struct {
@@ -54,6 +58,7 @@ func (a *App) Info() Info {
 		enabled, morning := a.Notifications()
 		in.Notifications = &NotificationsInfo{Enabled: enabled, Morning: morning}
 	}
+	in.Update = a.Update != nil
 	return in
 }
 
@@ -72,6 +77,9 @@ func (a *App) Handler() http.Handler {
 	}
 	if a.SetNotifications != nil {
 		r.Post("/notifications", a.setNotifications)
+	}
+	if a.Update != nil {
+		r.Post("/update", a.update)
 	}
 	return r
 }
@@ -157,6 +165,25 @@ func (a *App) setNotifications(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.SetNotifications(in.Enabled, in.Morning); err != nil {
+		writeHookError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// update installs the release the page names: the version it got from /api/auth/me, the server's own update check.
+func (a *App) update(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Version string `json:"version"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if !releaseVersion.MatchString(in.Version) {
+		writeError(w, 400, "validation", "version must be a release number like 1.2.3")
+		return
+	}
+	if err := a.Update(in.Version); err != nil {
 		writeHookError(w, err)
 		return
 	}
