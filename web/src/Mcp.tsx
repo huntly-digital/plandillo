@@ -7,9 +7,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type McpTool, agentName, api, dayHead, errText, fmtStamp, isoDay, mcpHealthLabel, useMe } from './api'
 import { useOnline } from './connection'
 import { Icon } from './icons'
-import { locale, tr } from './i18n'
+import { locale, plural, tr } from './i18n'
 import { McpAgent } from './McpAgent'
-import { ConfirmButton, ErrorState, Skeleton, Toggle, cap } from './ui'
+import { ConfirmButton, ErrorState, Select, Skeleton, Toggle, cap } from './ui'
 
 const BTN_LOOK = 'items-center gap-2 whitespace-nowrap rounded-md border font-medium no-underline disabled:cursor-default disabled:opacity-50'
 const BTN_SM = 'inline-flex h-8 px-2.5 text-[13px] border-ln bg-sf text-tx hover:bg-sk ' + BTN_LOOK
@@ -157,7 +157,7 @@ export function Mcp() {
 
           <OAuthConnections />
 
-          <section className={PANEL}>
+          <section className="rounded-xl border border-ln bg-sf">{/* not PANEL: overflow-hidden would cut the open menu */}
             <div className={HEAD}>
               <h2 className={H2}>{tr('Доступ')}</h2>
               <span className={SEG} role="group" aria-label={tr('Режим доступа')}>
@@ -165,6 +165,14 @@ export function Mcp() {
                   <button key={k} type="button" className={SEGBTN} aria-pressed={s?.access_mode === k} disabled={!s || patch.isPending} onClick={() => patch.mutate({ access_mode: k })}>{tr(n)}</button>
                 ))}
               </span>
+            </div>
+            <div className="flex items-center gap-3 px-4 pb-4">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[12.5px] font-medium text-t2">{tr('Срок входа через браузер')}</span>
+                <span className="text-xs text-t3">{tr('Считается с момента входа. Новый срок действует только для новых подключений.')}</span>
+              </div>
+              <Select right label={tr('Срок входа через браузер')} disabled={!s || patch.isPending} value={String(s?.sign_in_days ?? 0)} onChange={(v) => patch.mutate({ sign_in_days: Number(v) })}
+                options={[...new Set([0, 1, 7, 30, 90, 365, s?.sign_in_days ?? 0])].sort((a, b) => a - b).map((d) => ({ value: String(d), label: d ? plural(d, '{n} день|{n} дня|{n} дней') : tr('До отзыва') }))} />
             </div>
             <div className="flex flex-col gap-1.5 px-4 pb-4">
               <span className="text-[12.5px] font-medium text-t2">{tr('Токен для скриптов')}</span>

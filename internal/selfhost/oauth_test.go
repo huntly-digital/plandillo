@@ -175,6 +175,14 @@ func TestBrowserOAuthOverMCP(t *testing.T) {
 	if err != nil || len(rows) != 3 { // one for each endpoint above and this one
 		t.Fatalf("connected applications: %d %v", len(rows), err)
 	}
+	settings := fmt.Sprintf("/api/workspaces/%d/mcp/settings", space.ID)
+	if r := s.do("PATCH", settings, `{"sign_in_days":7}`, alice, nil); r.Code != 200 || !strings.Contains(r.Body.String(), `"sign_in_days":7`) {
+		t.Fatal("sign-in limit not saved", r.Code)
+	}
+	limited := exchange(url.Values{"grant_type": {"authorization_code"}, "code": {grant("/mcp", true)}, "redirect_uri": {redirect}, "code_verifier": {verifier}}, 200)
+	if week := 7 * 24 * 60 * 60; limited.ExpiresIn > week || limited.ExpiresIn < week-60 {
+		t.Fatal("sign-in limit ignored", limited.ExpiresIn)
+	}
 	for _, row := range rows {
 		if r := s.do("DELETE", "/api/auth/oauth/connections/"+row.ID, "", alice, nil); r.Code != 204 {
 			t.Fatal("revocation failed")

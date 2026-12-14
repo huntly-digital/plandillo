@@ -136,7 +136,7 @@ The [self-hosting guide](docs/hosting.md#self-host) covers proxy settings, Postg
 
 ### Install skills and connect your board
 
-Open **Integrations → Agent setup**, select **Codex** or **Claude Code**, and choose **Skills + MCP for this board**. Copy the command into a terminal; on Windows set **System** to PowerShell first. It installs the Plandillo skills and registers the selected endpoint in that client. Choose your workspace when the browser opens and approve access. If sign-in does not start automatically, run the login command printed by the installer. The client stays signed in until you disconnect it.
+Open **Integrations → Agent setup**, select **Codex** or **Claude Code**, and choose **Skills + MCP for this board**. Copy the command into a terminal; on Windows set **System** to PowerShell first. It installs the Plandillo skills and registers the selected endpoint in that client. Choose your workspace when the browser opens and approve access. If sign-in does not start automatically, run the login command printed by the installer. The client stays signed in until you disconnect it, or for the term set in **Integrations → Access**.
 
 For the default local board, the Codex command is:
 

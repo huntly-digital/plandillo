@@ -41,7 +41,7 @@ export type McpStatus = {
   online: boolean; calls_today: number; median_ms: number; last_call_at: string; token_last_used_at: string; check: CheckResult | null
 }
 export type McpTool = { name: string; group: 'read' | 'write'; description: string; enabled: boolean; calls_7d: number }
-export type McpSettings = { access_mode: 'rw' | 'ro'; tools: McpTool[]; token_masked: string; token_from_env: boolean }
+export type McpSettings = { access_mode: 'rw' | 'ro'; tools: McpTool[]; token_masked: string; token_from_env: boolean; sign_in_days: number }
 export type TokenInfo = { token: string; masked: string; from_env: boolean }
 export type McpCall = {
   id: number; at: string; tool: string; args_summary: string; duration_ms: number; status: 'ok' | 'error'; error_code: string | null; actor: string
@@ -344,7 +344,7 @@ type Device = { id: string; user_agent: string; current: boolean; created_at: st
 export const api = {
   oauthRequest: (query: string) => req<{client: string; redirect_uri: string; write: boolean}>('GET', '/api/auth/oauth/request' + query),
   oauthDecision: (query: string, workspace: number, allow: boolean, write: boolean) => req<{redirect: string}>('POST', '/api/auth/oauth/decision' + query, { workspace, allow, write }),
-  oauthConnections: (workspace: string) => req<{id: string; name: string; scope: string}[]>('GET', '/api/auth/oauth/connections?workspace=' + workspace),
+  oauthConnections: (workspace: string) => req<{id: string; name: string; scope: string; expires_at: number}[]>('GET', '/api/auth/oauth/connections?workspace=' + workspace),
   revokeOAuth: (id: string) => req<void>('DELETE', '/api/auth/oauth/connections/' + encodeURIComponent(id)),
   spaces: () => req<Space[]>('GET', '/api/workspaces'),
   createSpace: (name: string) => req<Space>('POST', '/api/workspaces', {name}),
@@ -420,7 +420,7 @@ export const api = {
   mcpStatus: () => req<McpStatus>('GET', '/api/mcp/status'),
   mcpCheck: () => req<CheckResult>('POST', '/api/mcp/check'),
   mcpSettings: () => req<McpSettings>('GET', '/api/mcp/settings'),
-  patchMcpSettings: (b: { access_mode?: string; tools?: Record<string, boolean> }) => req<McpSettings>('PATCH', '/api/mcp/settings', b),
+  patchMcpSettings: (b: { access_mode?: string; sign_in_days?: number; tools?: Record<string, boolean> }) => req<McpSettings>('PATCH', '/api/mcp/settings', b),
   // Selfhost asks for the owner's password: the token outlives the session. Local mode has none and ignores it.
   mcpToken: (password = '') => req<TokenInfo>('POST', '/api/mcp/token', { password }),
   rotateMcpToken: (password = '') => req<TokenInfo>('POST', '/api/mcp/token/rotate', { password }),

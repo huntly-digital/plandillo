@@ -49,7 +49,7 @@ Paged project, task, trash and Today reads accept `limit` and `offset` (up to 10
 | `PUT /api/pages/:id/layout` | Send one of `pinned` (boolean), `before_id` or `after_id` (sibling page ID). Changes navigation without changing the content revision. |
 | `GET /api/search?q=&scope=all\|tasks\|projects` | Tasks by title and description (with a snippet), and projects |
 | `GET /api/trash`, `GET /api/trash/projects`, `DELETE /api/trash` | List trash or purge the reviewed snapshot. DELETE takes both arrays `tasks` and `projects`, each containing `{id, deleted_at}`. A changed snapshot returns 409. |
-| `GET /api/mcp/status`, `POST /api/mcp/check`, `GET/PATCH /api/mcp/settings` | Status, self-check, mode and tool switches |
+| `GET /api/mcp/status`, `POST /api/mcp/check`, `GET/PATCH /api/mcp/settings` | Status, self-check, mode, tool switches and `sign_in_days` (how long a new browser sign-in lasts, 1 to 365; 0: until revoked) |
 | `GET/POST /api/mcp/token`, `POST /api/mcp/token/rotate`, `GET/DELETE /api/mcp/calls` | Token, rotation, call log. In selfhost, read and rotate the token only by `POST` with the owner's current `password` |
 | `GET/PUT /api/profile` | Display name (an empty name means first run) |
 | `GET/PUT/DELETE /api/push` | Push notifications for this device: `GET` says whether push is on and gives the VAPID key, with the device's settings when the `X-Push-Endpoint` header names its subscription; `PUT` saves `{endpoint, p256dh, auth, agent_done, morning, tz, lang}`; `DELETE {endpoint}` unsubscribes |

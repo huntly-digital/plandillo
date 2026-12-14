@@ -283,6 +283,10 @@ func (h *handler) oauthDecision(w http.ResponseWriter, r *http.Request, u auth.U
 		if !in.Write || pol.Mode == service.ModeReadOnly {
 			req.Scope = strings.Replace(req.Scope, " "+oauthWrite, "", 1)
 		}
+		if req.Days, err = ws.Svc.MCPSignInDays(r.Context()); err != nil {
+			internalError(w, err)
+			return
+		}
 		code, err := h.Auth.AuthorizeOAuth(r.Context(), u.ID, sp.ID, req)
 		if err != nil {
 			credentialError(w, err)

@@ -49,8 +49,30 @@ func TestOAuthLifetimeAndRevocation(t *testing.T) {
 		t.Fatal("the sign-in ended by itself", tok.ExpiresIn, err)
 	}
 
+	if rows, err := d.OAuthConnections(ctx, u.ID, ws); err != nil || len(rows) != 1 || rows[0].ExpiresAt != 0 {
+		t.Fatalf("a permanent sign-in shows an end: %+v %v", rows, err)
+	}
+
+	// The workspace can limit the sign-in to a number of days.
+	req.Days = 30
+	tok = redeem(code())
+	end := now.Add(30 * 24 * time.Hour)
+	rows, err := d.OAuthConnections(ctx, u.ID, ws)
+	if err != nil || len(rows) != 2 || max(rows[0].ExpiresAt, rows[1].ExpiresAt) != end.Unix() || tok.ExpiresIn != 30*24*60*60 {
+		t.Fatalf("limited sign-in: %d %+v %v", tok.ExpiresIn, rows, err)
+	}
+	now = end.Add(-time.Second)
+	if _, err := d.OAuthAccess(ctx, tok.AccessToken, req.Resource); err != nil {
+		t.Fatal("the limited sign-in ended early", err)
+	}
+	now = end
+	if _, err := d.OAuthAccess(ctx, tok.AccessToken, req.Resource); !errors.Is(err, ErrNotFound) {
+		t.Fatal("the limited sign-in did not end", err)
+	}
+	req.Days = 0
+
 	// A client that signed in to 1.0.4 or older holds a short access token and a refresh token. Its next refresh
-	// upgrades the grant, and repeating it after a lost response works instead of revoking the sign-in.
+	// gives it a token for the rest of its 30 days, and repeating it after a lost response keeps the sign-in.
 	const legacy = "legacy-refresh"
 	tok = redeem(code())
 	if _, err := d.db.ExecContext(ctx, d.db.SQL("UPDATE oauth_grants SET refresh_hash=?,access_until=?,expires=? WHERE access_hash=?"),
@@ -75,9 +97,13 @@ func TestOAuthLifetimeAndRevocation(t *testing.T) {
 	if _, err := d.OAuthAccess(ctx, lost.AccessToken, req.Resource); !errors.Is(err, ErrNotFound) {
 		t.Fatal("replaced access accepted", err)
 	}
-	now = now.Add(365 * 24 * time.Hour)
-	if _, err := d.OAuthAccess(ctx, next.AccessToken, req.Resource); err != nil {
-		t.Fatal("the upgraded sign-in ended by itself", err)
+	now = now.Add(time.Hour - time.Second)
+	if _, err := d.OAuthAccess(ctx, next.AccessToken, req.Resource); err != nil || next.ExpiresIn != 60*60 {
+		t.Fatal("the old sign-in ended early", next.ExpiresIn, err)
+	}
+	now = now.Add(time.Second)
+	if _, err := d.OAuthAccess(ctx, next.AccessToken, req.Resource); !errors.Is(err, ErrNotFound) {
+		t.Fatal("a refresh extended the old sign-in", err)
 	}
 	tok = redeem(code())
 	if _, err := d.db.ExecContext(ctx, d.db.SQL("UPDATE workspaces SET token_digest=? WHERE id=?"), TokenHash("rotated"), ws); err != nil {

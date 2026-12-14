@@ -603,6 +603,11 @@ func TestMCPSettingsAndCallLog(t *testing.T) {
 	if err != nil || st.AccessMode != "ro" {
 		t.Fatalf("update settings: %v %+v", err, st)
 	}
+	for days, ok := range map[int]bool{-1: false, 366: false, 0: true, 365: true} {
+		if st, err := s.UpdateMCPSettings(ctx, MCPSettingsPatch{SignInDays: &days}); (err == nil) != ok || ok && st.SignInDays != days {
+			t.Fatalf("sign-in days %d: %+v %v", days, st.SignInDays, err)
+		}
+	}
 	if pol, _ = s.MCPPolicy(ctx); pol.Disabled["delete_tasks"] || !pol.Disabled["search"] {
 		t.Fatalf("policy after update = %+v", pol)
 	}

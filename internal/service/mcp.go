@@ -9,6 +9,7 @@ import (
 	"errors"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,6 +24,7 @@ const (
 	settingMode     = "mcp_access_mode"
 	settingDisabled = "mcp_disabled_tools"
 	settingLastUsed = "mcp_token_last_used_at"
+	settingSignIn   = "mcp_sign_in_days"
 	settingBackup   = "last_backup_at"
 
 	ModeReadWrite = "rw"
@@ -219,6 +221,7 @@ type MCPSettings struct {
 	Tools        []MCPToolState `json:"tools"`
 	TokenMasked  string         `json:"token_masked"`
 	TokenFromEnv bool           `json:"token_from_env"`
+	SignInDays   int            `json:"sign_in_days"` // how long a browser sign-in lasts; 0: until revoked
 }
 
 // MCPPolicy is what the MCP server enforces on every request.
@@ -263,6 +266,20 @@ func (s *Service) MCPPolicy(ctx context.Context) (p MCPPolicy, err error) {
 	return p, err
 }
 
+func signInDays(tx *store.Tx) (int, error) {
+	v, ok, err := tx.Setting(settingSignIn)
+	if err != nil || !ok {
+		return 0, err
+	}
+	return strconv.Atoi(v)
+}
+
+// MCPSignInDays is how long a new browser sign-in to this workspace lasts; 0: until revoked.
+func (s *Service) MCPSignInDays(ctx context.Context) (days int, err error) {
+	err = s.read(ctx, func(tx *store.Tx) error { days, err = signInDays(tx); return err })
+	return days, err
+}
+
 func (s *Service) GetMCPSettings(ctx context.Context) (out MCPSettings, err error) {
 	weekAgo := time.Now().UTC().Add(-7 * 24 * time.Hour).Format("2006-01-02T15:04:05.000Z")
 	err = s.read(ctx, func(tx *store.Tx) error {
@@ -272,6 +289,9 @@ func (s *Service) GetMCPSettings(ctx context.Context) (out MCPSettings, err erro
 		}
 		counts, err := tx.ToolCallCounts(weekAgo)
 		if err != nil {
+			return err
+		}
+		if out.SignInDays, err = signInDays(tx); err != nil {
 			return err
 		}
 		out.AccessMode = pol.Mode
@@ -291,6 +311,7 @@ func (s *Service) GetMCPSettings(ctx context.Context) (out MCPSettings, err erro
 type MCPSettingsPatch struct {
 	AccessMode *string         `json:"access_mode"`
 	Tools      map[string]bool `json:"tools"` // tool name -> enabled
+	SignInDays *int            `json:"sign_in_days"`
 }
 
 func (s *Service) UpdateMCPSettings(ctx context.Context, in MCPSettingsPatch) (MCPSettings, error) {
@@ -304,6 +325,14 @@ func (s *Service) UpdateMCPSettings(ctx context.Context, in MCPSettingsPatch) (M
 				return err
 			}
 			if err := o.tx.SetSetting(settingMode, *in.AccessMode); err != nil {
+				return err
+			}
+		}
+		if in.SignInDays != nil {
+			if *in.SignInDays < 0 || *in.SignInDays > 365 {
+				return invalid("sign_in_days must be from 1 to 365, or 0 for no limit")
+			}
+			if err := o.tx.SetSetting(settingSignIn, strconv.Itoa(*in.SignInDays)); err != nil {
 				return err
 			}
 		}

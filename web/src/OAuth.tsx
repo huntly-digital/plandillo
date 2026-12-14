@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errText, errorKind } from './api'
-import { tr } from './i18n'
+import { locale, tr } from './i18n'
 import { Icon } from './icons'
 import { PlandilloLogo } from './PlandilloLogo'
 import { ErrorPage, Select, btn, btnPri, cap } from './ui'
@@ -79,8 +79,9 @@ export function OAuthConnections() {
         <th scope="col" className="px-4"><span className="sr-only">{tr('Действие')}</span></th>
       </tr></thead>
       <tbody>{list.data.map(c => <tr key={c.id} className="border-t border-ln">
-        <td className="px-4 py-2 font-medium break-all"><span className="flex items-center gap-2.5"><AppIcon name={c.name} />{c.name}</span></td>
-        <td className="px-3 py-2 whitespace-nowrap text-t2">{c.scope.split(' ').includes('mcp:write') ? tr('Чтение и запись') : tr('Только чтение')}</td>
+        <td className="px-4 py-2 font-medium break-words"><span className="flex items-center gap-2.5"><AppIcon name={c.name} />{c.name}</span></td>
+        <td className="px-3 py-2 whitespace-nowrap text-t2">{c.scope.split(' ').includes('mcp:write') ? tr('Чтение и запись') : tr('Только чтение')}
+          <span className="block text-xs text-t3">{c.expires_at ? tr('до {date}', { date: new Date(c.expires_at * 1000).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) }) : tr('До отзыва')}</span></td>
         <td className="px-4 py-2 text-right"><button className={btn} disabled={revoke.isPending} onClick={() => revoke.mutate(c.id)}>{tr('Отключить')}</button></td>
       </tr>)}</tbody>
     </table></div>}
