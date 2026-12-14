@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"plandillo/internal/events"
@@ -370,4 +371,41 @@ func TestStatusesOverMCP(t *testing.T) {
 	if out := call("get_task", `{"id":"CL-01"}`); !strings.Contains(out, `"status":"internal"`) {
 		t.Fatalf("task not moved: %s", out)
 	}
+}
+
+// Proxies close a connection that stays silent (Cloudflare after about two minutes), so an open
+// subscriptions/listen stream gets a ping between events (PLD-221).
+func TestListenStreamIsKeptAlive(t *testing.T) {
+	st, err := openTestStore(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	h := Handler(service.New(st, events.NewBus(), time.UTC), time.UTC)
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		body := `{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{"notifications":{"toolsListChanged":true},"_meta":{` +
+			`"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"t","version":"0"},"io.modelcontextprotocol/clientCapabilities":{}}}}`
+		r := httptest.NewRequestWithContext(ctx, "POST", "/", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Accept", "application/json, text/event-stream")
+		r.Header.Set("Mcp-Protocol-Version", "2026-07-28")
+		r.Header.Set("Mcp-Method", "subscriptions/listen")
+		w := httptest.NewRecorder()
+		done := make(chan struct{})
+		go func() { defer close(done); h.ServeHTTP(w, r) }()
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		ack, pings, _ := strings.Cut(w.Body.String(), "\n\n")
+		if w.Code != http.StatusOK || !strings.Contains(ack, "acknowledged") || pings != ": ping\n\n: ping\n\n" {
+			t.Errorf("a minute of an idle stream: HTTP %d %q", w.Code, w.Body)
+		}
+		cancel()
+		<-done
+		sent := w.Body.Len()
+		time.Sleep(time.Minute)
+		if w.Body.Len() != sent {
+			t.Error("the closed stream was written to")
+		}
+	})
 }

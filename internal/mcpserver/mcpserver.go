@@ -107,7 +107,7 @@ func WithEvaluator(svc *service.Service, loc *time.Location, execute evaluator) 
 	}
 	classic := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s }, opts)
 	codeMode := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return code }, opts)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return keepAlive(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if name := r.URL.Query().Get("agent"); name != "" {
 			r = r.WithContext(WithClientName(r.Context(), name))
 		}
@@ -116,7 +116,7 @@ func WithEvaluator(svc *service.Service, loc *time.Location, execute evaluator) 
 			return
 		}
 		classic.ServeHTTP(w, r)
-	})
+	}))
 }
 
 func description(name string) string {
