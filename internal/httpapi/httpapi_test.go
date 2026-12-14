@@ -359,7 +359,8 @@ func TestPlandilloSkillIsServedAndSentAsInstructions(t *testing.T) {
 	if res.StatusCode != 200 || !strings.HasPrefix(string(body), "#!/bin/sh\n") || !strings.Contains(string(body), "name: plandillo-setup") {
 		t.Fatalf("install.sh: %d %.40q", res.StatusCode, body)
 	}
-	for path, want := range map[string]string{"/api/cli/install.sh": "#!/bin/sh\n", "/api/cli/install.ps1": "# Plandillo: installs plandillo-cli"} {
+	for path, want := range map[string]string{"/api/cli/install.sh": "#!/bin/sh\n", "/api/cli/install.ps1": "# Plandillo: installs plandillo-cli",
+		"/api/mcp/install.ps1": "# Plandillo: installs the agent skills"} {
 		res := do(t, "GET", e.srv.URL+path, "", nil)
 		b, _ := io.ReadAll(res.Body)
 		_ = res.Body.Close()

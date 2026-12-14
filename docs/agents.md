@@ -39,7 +39,7 @@ An agent that only has a shell, a script or CI can call the same tools with `pla
 
 ## Install agent skills
 
-Choose one method per client. For a new board, **Integrations → Agent setup → Skills + MCP for this board** installs all Plandillo skills and registers MCP in the selected CLI on macOS or Linux. The script runs locally. Follow the printed login instructions to authorize in the browser.
+Choose one method per client. For a new board, **Integrations → Agent setup → Skills + MCP for this board** installs all Plandillo skills and registers MCP in the selected CLI. Pick **Windows (PowerShell)** under **System** for the PowerShell command. The script runs locally. Follow the printed login instructions to authorize in the browser.
 
 The native plugins include the Plandillo skills and an MCP connection to a local board at `http://localhost:7777/mcp`. Claude Code reads `PLANDILLO_URL` for another address, for example `PLANDILLO_URL=https://plans.example.com/mcp claude`; Codex keeps the local address. For a self-hosted board in Codex, or for Code Mode, install the skills and register the URL from that board’s **Integrations** tab. The skills.sh command installs the instructions only.
 
@@ -98,7 +98,7 @@ Plugin 1.1.0 changed the default address from `https://app.plandillo.dev/mcp` to
 | [plandillo-setup](../skills/plandillo-setup/SKILL.md) | Connect a client or `plandillo-cli`, install the skills, enable optional session reminders or diagnose missing tools. |
 | [plandillo-infographics](../skills/plandillo-infographics/SKILL.md) | Lay out a wiki page, a readiness report or an HTML chart so the reader sees the state, the next step and the details they need. |
 
-**Manual installation.** The Integrations tab offers Copy and Download for each SKILL.md. Put each file under its skill name in `~/.claude/skills/` or `~/.agents/skills/` (Codex). The server also serves them at `/api/mcp/skill/<name>` and its shell installer at `/api/mcp/install.sh`. For authenticated self-hosted downloads use the signed-in UI.
+**Manual installation.** The Integrations tab offers Copy and Download for each SKILL.md. Put each file under its skill name in `~/.claude/skills/` or `~/.agents/skills/` (Codex). The server also serves them at `/api/mcp/skill/<name>` and its installers at `/api/mcp/install.sh` and `/api/mcp/install.ps1`. For authenticated self-hosted downloads use the signed-in UI.
 
 **Optional hooks.** The setup skill and Integrations tab provide the same SessionStart and Stop configuration. It calls `plandillo-cli hook session-start` and `plandillo-cli hook stop`, so it works on macOS, Linux and Windows once the CLI is installed. Install it separately if you want a reminder before the agent finishes a turn. The Stop hook asks only when the turn edited files, committed or opened a pull request for a named card (an ID such as `TRK-07` in your request, the commit or the answer) and wrote nothing to the board.
 

@@ -178,7 +178,7 @@ func TestAnonymousBlocked(t *testing.T) {
 		t.Errorf("/healthz: %d", rec.Code)
 	}
 	// The installers hold no secrets and curl has no session, so they are the only public /api paths.
-	for _, path := range []string{"/api/mcp/install.sh", "/api/cli/install.sh", "/api/cli/install.ps1"} {
+	for _, path := range []string{"/api/mcp/install.sh", "/api/mcp/install.ps1", "/api/cli/install.sh", "/api/cli/install.ps1"} {
 		if rec := s.do("GET", path, "", nil, nil); rec.Code != 200 {
 			t.Errorf("%s without a session: %d, want 200", path, rec.Code)
 		}

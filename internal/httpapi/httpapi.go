@@ -162,6 +162,7 @@ func Router(d Deps) http.Handler {
 		r.Get("/mcp/skill", skill)
 		r.Get("/mcp/skill/{name}", skill)
 		r.Get("/mcp/install.sh", InstallScript)
+		r.Get("/mcp/install.ps1", InstallScript)
 		r.Get("/cli/install.sh", CLIInstallScript)
 		r.Get("/cli/install.ps1", CLIInstallScript)
 		r.Get("/mcp/token", a.h(a.mcpToken))
@@ -185,9 +186,14 @@ func Router(d Deps) http.Handler {
 	return r
 }
 
-// InstallScript serves the one-line installer of the agent skills. It holds no secrets (the token comes from the
-// caller's environment), so selfhost serves it without a login too.
-func InstallScript(w http.ResponseWriter, _ *http.Request) {
+// InstallScript serves the one-line installers of the agent skills (install.sh, install.ps1). They hold no secrets (the
+// client signs in through the browser), so selfhost serves them without a login too.
+func InstallScript(w http.ResponseWriter, r *http.Request) {
+	if strings.HasSuffix(r.URL.Path, ".ps1") {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = io.WriteString(w, skills.InstallPs1())
+		return
+	}
 	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
 	_, _ = io.WriteString(w, skills.InstallScript())
 }

@@ -30,6 +30,7 @@ const HOOK = `{
 }`
 
 const shellQuote = (value: string) => "'" + value.replaceAll("'", "'\"'\"'") + "'"
+const psQuote = (value: string) => "'" + value.replaceAll("'", "''") + "'"
 
 const TERMINAL = 'Терминал: plandillo-cli'
 const CLIENTS = ['Claude Code', 'Codex', 'Claude Desktop', TERMINAL, 'Другой клиент'] as const
@@ -51,7 +52,7 @@ const local = 'http://localhost:7777/mcp' // the plugin's default board, skills/
 
 function installCommand(client: Client, method: Method, address: string, windows: boolean) {
   if (client === TERMINAL) return windows
-    ? `$env:PLANDILLO_URL='${location.origin.replaceAll("'", "''")}'; irm '${location.origin.replaceAll("'", "''")}/api/cli/install.ps1' | iex`
+    ? `$env:PLANDILLO_URL=${psQuote(location.origin)}; irm ${psQuote(location.origin + '/api/cli/install.ps1')} | iex`
     : `curl -fsSL ${shellQuote(location.origin + '/api/cli/install.sh')} | PLANDILLO_URL=${shellQuote(location.origin)} sh`
   if (client === 'Другой клиент') return address
   if (client === 'Claude Desktop') return JSON.stringify({ mcpServers: { plandillo: {
@@ -62,7 +63,9 @@ function installCommand(client: Client, method: Method, address: string, windows
   const cli = codex ? 'codex' : 'claude'
   switch (method) {
     case 'workspace':
-      return `curl -fsSL ${shellQuote(location.origin + '/api/mcp/install.sh')} | PLANDILLO_CLIENT=${agent} PLANDILLO_URL=${shellQuote(address)} sh`
+      return windows
+        ? `$env:PLANDILLO_CLIENT='${agent}'; $env:PLANDILLO_URL=${psQuote(address)}; irm ${psQuote(location.origin + '/api/mcp/install.ps1')} | iex`
+        : `curl -fsSL ${shellQuote(location.origin + '/api/mcp/install.sh')} | PLANDILLO_CLIENT=${agent} PLANDILLO_URL=${shellQuote(address)} sh`
     case 'plugin':
       return `${cli} plugin marketplace add ${repo}\n${cli} plugin ${codex ? 'add' : 'install'} plandillo@huntly-digital`
     case 'skills':
@@ -123,7 +126,7 @@ export function McpAgent() {
     return r.text()
   }
   const instructions = {
-    workspace: 'Запустите в терминале на macOS или Linux. Установщик добавит все навыки и MCP в выбранный клиент. Подтвердите вход в браузере или воспользуйтесь командой входа из терминала.',
+    workspace: 'Запустите в терминале, в Windows — в PowerShell. Установщик добавит все навыки и MCP в выбранный клиент. Подтвердите вход в браузере или воспользуйтесь командой входа из терминала.',
     plugin: client === 'Codex' ? 'Плагин содержит все навыки и MCP локальной доски {url}. Для другой доски выберите «Навыки и MCP этой доски». Выполните команды, откройте новый сеанс клиента и подтвердите доступ к пространству в настройках MCP.'
       : 'Плагин содержит все навыки и MCP локальной доски {url}. Для другой доски запускайте Claude Code с PLANDILLO_URL={board}. Выполните команды, откройте новый сеанс клиента и подтвердите доступ к пространству в настройках MCP.',
     skills: 'Запустите в папке проекта с установленным Node.js. Команда установит все навыки из GitHub. Для доступа к задачам добавьте MCP этой доски.',
@@ -153,7 +156,7 @@ export function McpAgent() {
           <div className="flex flex-wrap gap-2">
             <Select label={tr('Клиент')} showLabel value={client} options={CLIENTS.map((c) => ({ value: c, label: tr(c) }))} onChange={setClient} />
             {cli && <Select label={tr('Способ установки')} value={active} options={(Object.keys(METHODS) as Method[]).map((m) => ({ value: m, label: tr(METHODS[m]) }))} onChange={setMethod} />}
-            {terminal && <Select label={tr('Система')} showLabel value={windows ? 'windows' : 'unix'} options={[{ value: 'unix', label: 'macOS, Linux' }, { value: 'windows', label: 'Windows (PowerShell)' }]} onChange={(v) => setWindows(v === 'windows')} />}
+            {(terminal || active === 'workspace') && <Select label={tr('Система')} showLabel value={windows ? 'windows' : 'unix'} options={[{ value: 'unix', label: 'macOS, Linux' }, { value: 'windows', label: 'Windows (PowerShell)' }]} onChange={(v) => setWindows(v === 'windows')} />}
             {useBoard && <Select label={tr('Режим MCP')} showLabel value={codeMode ? 'code' : 'tools'} options={[{ value: 'tools', label: 'MCP' }, { value: 'code', label: 'Code Mode' }]} onChange={(v) => setCodeMode(v === 'code')} />}
           </div>
           {client === 'Другой клиент' && <label className="flex flex-wrap items-center gap-2 text-[13px] text-t2">{tr('Имя агента')}
@@ -173,10 +176,10 @@ export function McpAgent() {
             : calls.data && <>
               <p className="text-[13px] text-t2">{tr('От этого клиента ещё не было успешных вызовов. Пока клиент не вошёл в MCP, агент может записывать через REST API, и записи получат имя владельца.')}</p>
               {login && <><p className="text-[13px] text-t2">{tr('Выполните вход. Команда работает и в PowerShell:')}</p>{block(login, tr('Скопировать команду'))}</>}
+              {client === 'Claude Code' && <p className="text-[13px] text-t2">{tr('В Claude Code до версии 2.1.186 этой команды нет: запустите claude, введите /mcp, выберите plandillo и Authenticate. После входа откройте новый сеанс, чтобы появились инструменты.')}</p>}
               <p className="text-[13px] text-t2">{tr('Добавьте агенту проверку перед работой:')}</p>
               {block(tr(AGENT_CHECK), tr('Скопировать текст'))}
             </>}
-              {client === 'Claude Code' && <p className="text-[13px] text-t2">{tr('В Claude Code до версии 2.1.186 этой команды нет: запустите claude, введите /mcp, выберите plandillo и Authenticate. После входа откройте новый сеанс, чтобы появились инструменты.')}</p>}
         </Step>}
       </ol>
       <details className="group border-t border-ln px-4 py-2.5 text-[13px]">

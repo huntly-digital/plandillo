@@ -12,8 +12,12 @@ import (
 //go:embed plandillo*/SKILL.md
 var all embed.FS
 
-//go:embed install.sh
-var installTemplate string
+var (
+	//go:embed install.sh
+	installTemplate string
+	//go:embed install.ps1
+	installPs1Template string
+)
 
 // InstallScript is a POSIX shell script that writes every embedded skill into a client's skills folder and
 // registers the MCP server. The skills travel inside the script, so it needs no second download.
@@ -26,6 +30,17 @@ func InstallScript() string {
 		b.WriteString(strings.TrimRight(body, "\n") + "\nPLANDILLO_SKILL_EOF\n")
 	}
 	return strings.Replace(installTemplate, "#plandillo-skills#\n", b.String(), 1)
+}
+
+// InstallPs1 is the same installer for PowerShell on Windows.
+func InstallPs1() string {
+	var b strings.Builder
+	for _, name := range Names() {
+		body, _ := Get(name)
+		// A single-quoted here-string is literal up to a line that starts with '@.
+		b.WriteString("  $skills['" + name + "'] = @'\n" + strings.TrimRight(body, "\n") + "\n'@\n")
+	}
+	return strings.Replace(installPs1Template, "#plandillo-skills#\n", b.String(), 1)
 }
 
 // Names lists the embedded skills, such as plandillo and plandillo-reference.

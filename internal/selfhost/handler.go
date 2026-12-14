@@ -154,6 +154,7 @@ func Handler(o Options) http.Handler {
 		r.Handle("/api/admin/*", adminNotFound)
 	}
 	r.Get("/api/mcp/install.sh", httpapi.InstallScript) // public: no secrets, curl has no session
+	r.Get("/api/mcp/install.ps1", httpapi.InstallScript)
 	r.Get("/api/cli/install.sh", httpapi.CLIInstallScript)
 	r.Get("/api/cli/install.ps1", httpapi.CLIInstallScript)
 	r.Handle("/api/runner/*", http.HandlerFunc(h.runner))

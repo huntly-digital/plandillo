@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -157,6 +158,65 @@ func TestInstallerOnlyUpdatesSelectedClient(t *testing.T) {
 				t.Fatal("unselected client was modified")
 			}
 		})
+	}
+}
+
+// Runs install.ps1 under pwsh as 'irm | iex' does (on the CI runner; skipped where PowerShell is missing), with fake
+// clients whose "remove" fails as it does on a first install.
+func TestInstallPs1WritesSkillsAndRegistersServer(t *testing.T) {
+	script := InstallPs1()
+	if strings.Contains(script, "#plandillo-skills#") || strings.Count(script, "\n'@") != len(Names()) {
+		t.Fatal("a skill is missing from install.ps1 or ends its here-string early")
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake clients are shell scripts; the ubuntu job runs this test under pwsh")
+	}
+	pwsh, err := exec.LookPath("pwsh")
+	if err != nil {
+		t.Skip("pwsh is not installed")
+	}
+	dir := t.TempDir()
+	log := filepath.Join(dir, "calls")
+	for _, cli := range []string{"codex", "claude"} {
+		fake := "#!/bin/sh\necho \"" + cli + " $*\" >> " + log + "\nif [ \"$2\" = remove ]; then echo none >&2; exit 1; fi\n"
+		if err := os.WriteFile(filepath.Join(dir, cli), []byte(fake), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file := filepath.Join(dir, "install.ps1")
+	if err := os.WriteFile(file, []byte(script), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(client string) (string, error) {
+		cmd := exec.Command(pwsh, "-NoProfile", "-NonInteractive", "-Command", "Get-Content -Raw '"+file+"' | Invoke-Expression")
+		cmd.Env = append(os.Environ(), "HOME="+dir, "PATH="+dir+":"+os.Getenv("PATH"), "PLANDILLO_CLIENT="+client, "PLANDILLO_URL=https://board.example/mcp")
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	if out, err := run("claude-code"); err != nil {
+		t.Fatalf("install.ps1: %v\n%s", err, out)
+	}
+	for _, name := range Names() {
+		want, _ := Get(name)
+		got, err := os.ReadFile(filepath.Join(dir, ".claude", "skills", name, "SKILL.md"))
+		if err != nil || strings.TrimRight(string(got), "\n") != strings.TrimRight(want, "\n") {
+			t.Errorf("skill %s not installed intact: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".agents")); !os.IsNotExist(err) {
+		t.Error("unselected client was modified")
+	}
+	if out, err := run("codex"); err != nil {
+		t.Fatalf("install.ps1: %v\n%s", err, out)
+	}
+	calls, _ := os.ReadFile(log)
+	want := "claude mcp remove plandillo --scope user\nclaude mcp add --scope user --transport http plandillo https://board.example/mcp\n" +
+		"codex mcp remove plandillo\ncodex mcp add plandillo --url https://board.example/mcp\n"
+	if string(calls) != want {
+		t.Errorf("client calls:\n%s\nwant:\n%s", calls, want)
+	}
+	if out, err := run("cursor"); err == nil || !strings.Contains(out, "PLANDILLO_CLIENT must be") {
+		t.Errorf("unknown client: %v\n%s", err, out)
 	}
 }
 
