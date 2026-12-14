@@ -20,8 +20,8 @@ const SKILLS = [
   ['plandillo-infographics', 'Наглядные страницы и отчёты: структура, готовность, таблицы и HTML-графики.'],
 ] as const
 // One file works for both: Claude Code and Codex share the hooks format and the Stop contract. plandillo-cli prints the
-// reminder (stdout becomes context) and blocks the first stop of a turn, letting the second pass (stop_hook_active),
-// so read-only and untracked work still finish. Keep in step with skills/plandillo-setup/SKILL.md.
+// reminder (stdout becomes context) and blocks the first stop of a turn that worked on a card without a board write,
+// letting the second pass (stop_hook_active). Keep in step with skills/plandillo-setup/SKILL.md.
 const HOOK = `{
   "hooks": {
     "SessionStart": [{ "hooks": [{ "type": "command", "command": "plandillo-cli hook session-start" }] }],
@@ -204,7 +204,7 @@ export function McpAgent() {
               <Icon name={copied === 'hook' ? 'check' : 'doc'} size={14} />{copied === 'hook' ? tr('Скопировано') : tr('Скопировать хук')}
             </button>
           </div>
-          <p className="mb-2 text-[12px] text-t3">{tr('Хуки напоминают агенту про задачу при старте и не дают закончить ход без сверки. Их выполняет plandillo-cli, поэтому они работают в macOS, Linux и Windows: сначала установите его через «Терминал: plandillo-cli».')}</p>
+          <p className="mb-2 text-[12px] text-t3">{tr('Хуки напоминают агенту про задачу при старте и просят сверку, если в ответе была работа по карточке, а записи на доску нет. Их выполняет plandillo-cli, поэтому они работают в macOS, Linux и Windows: сначала установите его через «Терминал: plandillo-cli».')}</p>
           <pre className={PRE}>{HOOK}</pre>
         </details>
       )}

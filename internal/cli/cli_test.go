@@ -351,6 +351,7 @@ func TestSkillsStatusAndUpdate(t *testing.T) {
 }
 
 // The hooks answer without the board: a reminder (plus stale skills) at start, and one blocking checklist per turn.
+// Without a readable transcript the stop hook cannot judge the turn, so it keeps asking.
 func TestHook(t *testing.T) {
 	t.Chdir(t.TempDir())
 	home := t.TempDir()
@@ -376,5 +377,60 @@ func TestHook(t *testing.T) {
 	}
 	if code, _, _ := b.run("", "hook", "pre-tool"); code != exitUsage {
 		t.Fatalf("unknown hook: exit %d", code)
+	}
+}
+
+// With a transcript the stop hook asks only when the turn worked on a card and wrote nothing to the board.
+func TestStopHookReadsTheTurn(t *testing.T) {
+	const (
+		ask    = `{"type":"user","message":{"content":"Continue PLD-12"}}`
+		plain  = `{"type":"user","message":{"content":[{"type":"text","text":"Fix the typo"}]}}`
+		edit   = `{"type":"assistant","message":{"content":[{"type":"text","text":"ok"},{"type":"tool_use","name":"Edit","input":{"new_string":"call mcp__plandillo__add_note"}}]}}`
+		result = `{"type":"user","message":{"content":[{"type":"tool_result","content":"done"}]}}`
+		skill  = `{"type":"user","isMeta":true,"message":{"content":[{"type":"text","text":"Base directory for this skill"}]}}`
+		read   = `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__plandillo__get_task","input":{"id":"PLD-12"}}]}}`
+		note   = `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__plugin_plandillo_plandillo__add_note","input":{"task_id":"PLD-12"}}]}}`
+
+		codexStart = `{"type":"event_msg","payload":{"type":"task_started","turn_id":"1"}}`
+		codexRules = `{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions: IDs look like TRK-07"}]}}`
+		codexAsk   = `{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Continue PLD-12"}]}}`
+		codexPlain = `{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Fix the typo"}]}}`
+		codexPatch = `{"type":"response_item","payload":{"type":"custom_tool_call","name":"apply_patch","input":"*** Begin Patch"}}`
+		codexNote  = `{"type":"response_item","payload":{"type":"function_call","name":"add_note","namespace":"mcp__plandillo","arguments":"{}"}}`
+	)
+	bash := func(command string) string {
+		b, _ := json.Marshal(command)
+		return `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":` + string(b) + `}}]}}`
+	}
+	for name, c := range map[string]struct {
+		last  string
+		lines []string
+		block bool
+	}{
+		"edit for a card":            {"", []string{ask, skill, read, edit, result}, true},
+		"card named in the answer":   {"Done, PLD-12 is ready.", []string{plain, edit}, true},
+		"card named in the commit":   {"", []string{plain, bash("cd web && git -C . commit -m 'fix: x (PLD-12)'")}, true},
+		"pull request for a card":    {"", []string{ask, bash("gh pr create --fill")}, true},
+		"recorded over MCP":          {"", []string{ask, edit, result, note}, false},
+		"recorded with the CLI":      {"", []string{ask, edit, bash(`plandillo-cli --agent codex add_note '{"task_id":"PLD-12"}'`)}, false},
+		"recorded in Code Mode":      {"", []string{ask, edit, strings.Replace(read, `"id":"PLD-12"`, `"code":"await codemode.add_note({})"`, 1)}, false},
+		"only reads":                 {"PLD-12 is open.", []string{ask, read, bash("git log --oneline")}, false},
+		"work without a card":        {"Fixed.", []string{plain, edit}, false},
+		"work in an earlier turn":    {"", []string{ask, edit, ask, read}, false},
+		"no turn in the file":        {"", []string{`{"type":"summary"}`, "not json"}, true},
+		"Codex: patch for a card":    {"", []string{codexStart, codexRules, codexAsk, codexPatch}, true},
+		"Codex: recorded":            {"", []string{codexStart, codexAsk, codexPatch, codexNote}, false},
+		"Codex: work without a card": {"", []string{codexStart, codexRules, codexPlain, codexPatch}, false},
+		"Codex: work in an old turn": {"", []string{codexStart, codexAsk, codexPatch, codexStart, codexAsk}, false},
+	} {
+		path := filepath.Join(t.TempDir(), "transcript.jsonl")
+		if err := os.WriteFile(path, []byte(strings.Join(c.lines, "\n")), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		in, _ := json.Marshal(map[string]any{"transcript_path": path, "last_assistant_message": c.last, "stop_hook_active": false})
+		b := &board{env: map[string]string{"HOME": t.TempDir()}}
+		if code, out, _ := b.run(string(in), "hook", "stop"); code != exitOK || c.block != strings.Contains(out, `"block"`) {
+			t.Errorf("%s: exit %d %q, want block %v", name, code, out, c.block)
+		}
 	}
 }
