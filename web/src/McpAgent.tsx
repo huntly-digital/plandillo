@@ -176,6 +176,7 @@ export function McpAgent() {
               <p className="text-[13px] text-t2">{tr('Добавьте агенту проверку перед работой:')}</p>
               {block(tr(AGENT_CHECK), tr('Скопировать текст'))}
             </>}
+              {client === 'Claude Code' && <p className="text-[13px] text-t2">{tr('В Claude Code до версии 2.1.186 этой команды нет: запустите claude, введите /mcp, выберите plandillo и Authenticate. После входа откройте новый сеанс, чтобы появились инструменты.')}</p>}
         </Step>}
       </ol>
       <details className="group border-t border-ln px-4 py-2.5 text-[13px]">

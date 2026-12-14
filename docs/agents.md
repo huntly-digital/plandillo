@@ -3,7 +3,7 @@
 Connect Codex, Claude Code or another OAuth-capable Streamable HTTP client using just the server URL.
 
 1. In **Integrations**, select your client under **Agent setup**. For a standalone connection choose **MCP only**, select **MCP** or **Code Mode** and copy the configuration. The local MCP URL is `http://localhost:7777/mcp`. On a hosted installation use its HTTPS URL.
-2. Codex can open the sign-in page when you add the server. Use `codex mcp login plandillo` if needed. For Claude Code run `claude mcp login plandillo`. Claude Code also offers authentication through `/mcp`. For a plugin-managed connection, select its server in the client's MCP settings.
+2. Codex can open the sign-in page when you add the server. Use `codex mcp login plandillo` if needed. For Claude Code run `claude mcp login plandillo`. Claude Code before 2.1.186 has no such command: run `claude`, enter `/mcp`, pick `plandillo`, then **Authenticate**. Start a new session after signing in so the tools appear. For a plugin-managed connection, select its server in the client's MCP settings.
 3. Sign in to Plandillo if prompted, select the workspace and approve the requested access. Clear the write checkbox to allow reads only. The client receives and refreshes its tokens automatically.
 4. Ask “What’s on my board today?” and check the workspace call log. To disconnect one client, open **Integrations → Connected apps** in that workspace.
 

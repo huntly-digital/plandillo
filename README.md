@@ -89,7 +89,7 @@ with an MCP server: https://github.com/huntly-digital/plandillo
 5. Connect yourself with the README section "Connecting agents (MCP)". Tell me
    when to approve access in the browser. If sign-in does not start, run the
    login command for your client (codex mcp login plandillo or
-   claude mcp login plandillo).
+   claude mcp login plandillo; Claude Code before 2.1.186 signs in through /mcp).
 6. Check through MCP, not the REST API: call list_projects over your plandillo
    MCP connection. Integrations -> Agent setup -> "Check the connection" must
    show your successful call. If the call fails, stop and tell me. Never write
