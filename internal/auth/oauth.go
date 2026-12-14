@@ -12,18 +12,19 @@ import (
 
 var ErrOAuthScope = errors.New("invalid OAuth scope")
 
-const OAuthAccessTTL = 15 * time.Minute
+// oauthTTL stands for "until revoked": every request looks the token up, so revoking it works at once. Clients want
+// an expires_in, so the date is merely far away.
+const oauthTTL = 10 * 365 * 24 * time.Hour
 
 type OAuthRequest struct {
 	ClientID, ClientName, Resource, RedirectURI, Scope, Challenge string
 }
 
 type OAuthTokens struct {
-	AccessToken  string `json:"access_token"`
-	RefreshToken string `json:"refresh_token"`
-	TokenType    string `json:"token_type"`
-	ExpiresIn    int    `json:"expires_in"`
-	Scope        string `json:"scope"`
+	AccessToken string `json:"access_token"`
+	TokenType   string `json:"token_type"`
+	ExpiresIn   int    `json:"expires_in"`
+	Scope       string `json:"scope"`
 }
 
 func (d *DB) AuthorizeOAuth(ctx context.Context, owner, space int64, req OAuthRequest) (string, error) {
@@ -54,8 +55,9 @@ func (d *DB) AuthorizeOAuth(ctx context.Context, owner, space int64, req OAuthRe
 const liveOAuthWorkspace = `EXISTS (SELECT 1 FROM workspaces w JOIN users u ON u.id=w.owner_user_id
  WHERE w.id=oauth_grants.workspace_id AND w.archived_at IS NULL AND u.is_active=1 AND COALESCE(w.token_digest,'')=oauth_grants.credential_epoch)`
 
-// ExchangeOAuth consumes a code (with its S256 proof) or rotates a refresh token in
-// one transaction. The conditional update serializes exchanges on every replica.
+// ExchangeOAuth turns a code (with its S256 proof) into an access token that works until it is revoked. Refresh
+// tokens are no longer issued: one that a client still holds from 1.0.4 or older gets such an access token too, and
+// stays valid, so a client that lost the response can repeat the request.
 func (d *DB) ExchangeOAuth(ctx context.Context, issuer string, refresh bool, token string, req OAuthRequest) (OAuthTokens, error) {
 	var out OAuthTokens
 	tx, err := d.db.BeginTx(ctx, nil)
@@ -64,18 +66,12 @@ func (d *DB) ExchangeOAuth(ctx context.Context, issuer string, refresh bool, tok
 	}
 	defer rollback(tx)
 	now := d.now()
-	out = OAuthTokens{AccessToken: "plo_" + rand.Text() + rand.Text(), RefreshToken: "plr_" + rand.Text() + rand.Text(), TokenType: "Bearer", ExpiresIn: int(OAuthAccessTTL.Seconds())}
-	set := "access_hash=?,refresh_hash=?,access_until=?"
-	args := []any{TokenHash(out.AccessToken), TokenHash(out.RefreshToken), now.Add(OAuthAccessTTL).Unix()}
+	out = OAuthTokens{AccessToken: "plo_" + rand.Text() + rand.Text(), TokenType: "Bearer", ExpiresIn: int(oauthTTL.Seconds())}
+	until := now.Add(oauthTTL).Unix()
+	args := []any{TokenHash(out.AccessToken), until, until, TokenHash(token)}
 	condition := "refresh_hash=?"
-	hash := TokenHash(token)
 	if !refresh {
-		set += ",code_hash=NULL,expires=?"
-		args = append(args, now.Add(30*24*time.Hour).Unix())
 		condition = "code_hash=? AND redirect_uri=? AND challenge=?"
-	}
-	args = append(args, hash)
-	if !refresh {
 		args = append(args, req.RedirectURI, req.Challenge)
 	}
 	args = append(args, req.ClientID, now.Unix(), issuer+"/mcp", issuer+"/mcp/code")
@@ -85,23 +81,13 @@ func (d *DB) ExchangeOAuth(ctx context.Context, issuer string, refresh bool, tok
 		args = append(args, req.Resource)
 	}
 	var grant string
-	var expires int64
-	err = tx.QueryRow("UPDATE oauth_grants SET "+set+" WHERE "+condition+" RETURNING id,scope,expires", args...).Scan(&grant, &out.Scope, &expires)
+	err = tx.QueryRow("UPDATE oauth_grants SET access_hash=?,access_until=?,expires=?,code_hash=NULL WHERE "+condition+" RETURNING id,scope", args...).Scan(&grant, &out.Scope)
 	if errors.Is(err, sql.ErrNoRows) {
-		if refresh {
-			if _, err = tx.Exec("DELETE FROM oauth_grants WHERE client_id=? AND id IN (SELECT grant_id FROM oauth_used_refresh WHERE token_hash=?)", req.ClientID, hash); err != nil {
-				return OAuthTokens{}, err
-			}
-			if err = tx.Commit(); err != nil {
-				return OAuthTokens{}, err
-			}
-		}
 		return OAuthTokens{}, ErrNotFound
 	}
 	if err != nil {
 		return OAuthTokens{}, err
 	}
-	out.ExpiresIn = min(out.ExpiresIn, int(expires-now.Unix()))
 	if refresh {
 		if req.Scope != "" {
 			approved := strings.Fields(out.Scope)
@@ -119,9 +105,6 @@ func (d *DB) ExchangeOAuth(ctx context.Context, issuer string, refresh bool, tok
 				return OAuthTokens{}, err
 			}
 		}
-		if _, err = tx.Exec("INSERT INTO oauth_used_refresh (token_hash,grant_id) VALUES (?,?)", hash, grant); err != nil {
-			return OAuthTokens{}, err
-		}
 	}
 	return out, tx.Commit()
 }
@@ -129,13 +112,12 @@ func (d *DB) ExchangeOAuth(ctx context.Context, issuer string, refresh bool, tok
 type OAuthAccess struct {
 	Owner, Workspace      int64
 	ID, ClientName, Scope string
-	Until                 int64
 }
 
 func (d *DB) OAuthAccess(ctx context.Context, token, resource string) (a OAuthAccess, err error) {
 	now := d.now().Unix()
-	err = d.db.QueryRowContext(ctx, d.db.SQL(`SELECT w.owner_user_id,workspace_id,oauth_grants.id,client_name,scope,CASE WHEN expires<access_until THEN expires ELSE access_until END FROM oauth_grants
- JOIN workspaces w ON w.id=workspace_id WHERE access_hash=? AND resource=? AND access_until>? AND expires>? AND `+liveOAuthWorkspace), TokenHash(token), resource, now, now).Scan(&a.Owner, &a.Workspace, &a.ID, &a.ClientName, &a.Scope, &a.Until)
+	err = d.db.QueryRowContext(ctx, d.db.SQL(`SELECT w.owner_user_id,workspace_id,oauth_grants.id,client_name,scope FROM oauth_grants
+ JOIN workspaces w ON w.id=workspace_id WHERE access_hash=? AND resource=? AND access_until>? AND expires>? AND `+liveOAuthWorkspace), TokenHash(token), resource, now, now).Scan(&a.Owner, &a.Workspace, &a.ID, &a.ClientName, &a.Scope)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}

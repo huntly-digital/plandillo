@@ -386,7 +386,8 @@ func (h *handler) oauthMCP(w http.ResponseWriter, r *http.Request, token string)
 		internalError(w, err)
 		return
 	}
-	ctx, cancel := context.WithDeadline(ctx, time.Unix(a.Until, 0))
+	// An open stream checks its access again at least this often, so a rotated workspace token ends it too.
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
 	u, err := h.Auth.ByID(a.Owner)
 	if err != nil {

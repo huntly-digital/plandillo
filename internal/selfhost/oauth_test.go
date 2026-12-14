@@ -94,8 +94,8 @@ func TestBrowserOAuthOverMCP(t *testing.T) {
 			t.Fatalf("exchange HTTP %d, want %d", r.Code, status)
 		}
 		var out auth.OAuthTokens
-		if status == 200 && (json.Unmarshal(r.Body.Bytes(), &out) != nil || out.AccessToken == "" || out.RefreshToken == "") {
-			t.Fatal("tokens missing")
+		if status == 200 && (json.Unmarshal(r.Body.Bytes(), &out) != nil || out.AccessToken == "" || strings.Contains(r.Body.String(), "refresh_token")) {
+			t.Fatal("want one access token without a refresh token")
 		}
 		return out
 	}
@@ -110,6 +110,7 @@ func TestBrowserOAuthOverMCP(t *testing.T) {
 		}
 		return r.Body.String()
 	}
+	conn := s.db.Connection()
 	const list = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
 	for _, endpoint := range []string{"/mcp", "/mcp/code"} {
 		mcp(endpoint, "", list, 401)
@@ -153,27 +154,31 @@ func TestBrowserOAuthOverMCP(t *testing.T) {
 			otherEndpoint = "/mcp/code"
 		}
 		mcp(otherEndpoint, tok.AccessToken, list, 401)
-		refresh := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {tok.RefreshToken}}
+		// A client of 1.0.4 or older still holds a refresh token.
+		if _, err := conn.ExecContext(t.Context(), conn.SQL("UPDATE oauth_grants SET refresh_hash=? WHERE access_hash=?"), auth.TokenHash("legacy"+endpoint), auth.TokenHash(tok.AccessToken)); err != nil {
+			t.Fatal(err)
+		}
+		refresh := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {"legacy" + endpoint}}
 		refresh.Set("scope", "mcp:read mcp:write")
 		exchange(refresh, 400)
 		refresh.Set("scope", "mcp:read")
 		next := exchange(refresh, 200)
 		mcp(endpoint, tok.AccessToken, list, 401)
 		mcp(endpoint, next.AccessToken, list, 200)
-		exchange(refresh, 400)
-		mcp(endpoint, next.AccessToken, list, 401)
+		mcp(endpoint, exchange(refresh, 200).AccessToken, list, 200)
 	}
 	tok := exchange(url.Values{"grant_type": {"authorization_code"}, "code": {grant("/mcp", true)}, "redirect_uri": {redirect}, "code_verifier": {verifier}}, 200)
 	if !strings.Contains(mcp("/mcp", tok.AccessToken, list, 200), `"name":"create_tasks"`) {
 		t.Fatal("approved writes missing")
 	}
 	rows, err := s.db.OAuthConnections(t.Context(), space.OwnerID, space.ID)
-	if err != nil || len(rows) != 1 {
-		t.Fatal("missing connected application")
+	if err != nil || len(rows) != 3 { // one for each endpoint above and this one
+		t.Fatalf("connected applications: %d %v", len(rows), err)
 	}
-	if r := s.do("DELETE", "/api/auth/oauth/connections/"+rows[0].ID, "", alice, nil); r.Code != 204 {
-		t.Fatal("revocation failed")
+	for _, row := range rows {
+		if r := s.do("DELETE", "/api/auth/oauth/connections/"+row.ID, "", alice, nil); r.Code != 204 {
+			t.Fatal("revocation failed")
+		}
 	}
 	mcp("/mcp", tok.AccessToken, list, 401)
-	exchange(url.Values{"grant_type": {"refresh_token"}, "refresh_token": {tok.RefreshToken}}, 400)
 }

@@ -47,7 +47,7 @@ func (p *probe) RoundTrip(r *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
-// savingSource refreshes a browser sign-in and saves each new token: the server rotates refresh tokens.
+// savingSource refreshes a browser sign-in and saves each new token: boards up to 1.0.4 rotate refresh tokens.
 type savingSource struct {
 	mu    sync.Mutex
 	src   oauth2.TokenSource

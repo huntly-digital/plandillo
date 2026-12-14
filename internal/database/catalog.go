@@ -72,8 +72,8 @@ CREATE TABLE push_subscriptions(
 CREATE INDEX push_subscriptions_user ON push_subscriptions(user_id);
 `
 
-// Codes, access tokens and refresh tokens have independent lifetimes. Only their digests
-// reach storage. A used refresh token identifies its family until the grant expires.
+// Only the digests of codes and tokens reach storage. refresh_hash belongs to clients that signed in to 1.0.4 or
+// older; oauth_used_refresh is no longer used and stays so that version can still open the database.
 const oauthSchema = `
 CREATE TABLE IF NOT EXISTS oauth_grants (
  id TEXT PRIMARY KEY, workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,

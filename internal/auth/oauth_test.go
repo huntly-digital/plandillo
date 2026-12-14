@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func TestOAuthExpiryAndRotation(t *testing.T) {
+func TestOAuthLifetimeAndRevocation(t *testing.T) {
 	d := openTest(t)
 	u, err := mkUser(d, "owner", "longenough1", false)
 	if err != nil {
@@ -42,25 +42,42 @@ func TestOAuthExpiryAndRotation(t *testing.T) {
 	if _, err := d.ExchangeOAuth(ctx, origin, false, expired, req); !errors.Is(err, ErrNotFound) {
 		t.Fatal("expired code accepted", err)
 	}
-	start := now
+	// One sign-in lasts until it is revoked: no refresh token, and the access token outlives any client.
 	tok := redeem(code())
-	now = now.Add(OAuthAccessTTL)
+	now = now.Add(5 * 365 * 24 * time.Hour)
+	if _, err := d.OAuthAccess(ctx, tok.AccessToken, req.Resource); err != nil || tok.ExpiresIn < 5*365*24*60*60 {
+		t.Fatal("the sign-in ended by itself", tok.ExpiresIn, err)
+	}
+
+	// A client that signed in to 1.0.4 or older holds a short access token and a refresh token. Its next refresh
+	// upgrades the grant, and repeating it after a lost response works instead of revoking the sign-in.
+	const legacy = "legacy-refresh"
+	tok = redeem(code())
+	if _, err := d.db.ExecContext(ctx, d.db.SQL("UPDATE oauth_grants SET refresh_hash=?,access_until=?,expires=? WHERE access_hash=?"),
+		TokenHash(legacy), now.Unix(), now.Add(time.Hour).Unix(), TokenHash(tok.AccessToken)); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := d.OAuthAccess(ctx, tok.AccessToken, req.Resource); !errors.Is(err, ErrNotFound) {
 		t.Fatal("expired access accepted", err)
 	}
-	now = start.Add(30*24*time.Hour - time.Minute)
 	narrow := OAuthRequest{ClientID: req.ClientID, Scope: "mcp:read"}
-	next, err := d.ExchangeOAuth(ctx, origin, true, tok.RefreshToken, narrow)
-	if err != nil || next.Scope != "mcp:read" || next.ExpiresIn != 60 {
-		t.Fatal("refresh lifetime or scope incorrect", err)
+	if _, err := d.ExchangeOAuth(ctx, origin, true, legacy, OAuthRequest{ClientID: "other"}); !errors.Is(err, ErrNotFound) {
+		t.Fatal("another client refreshed the grant", err)
 	}
-	a, err := d.OAuthAccess(ctx, next.AccessToken, req.Resource)
-	if err != nil || a.Until != now.Add(time.Minute).Unix() {
-		t.Fatal("access outlives grant", err)
+	lost, err := d.ExchangeOAuth(ctx, origin, true, legacy, narrow)
+	if err != nil || lost.Scope != "mcp:read" {
+		t.Fatal("legacy refresh", err)
 	}
-	now = now.Add(time.Minute)
-	if _, err := d.ExchangeOAuth(ctx, origin, true, next.RefreshToken, narrow); !errors.Is(err, ErrNotFound) {
-		t.Fatal("expired refresh accepted", err)
+	next, err := d.ExchangeOAuth(ctx, origin, true, legacy, narrow)
+	if err != nil {
+		t.Fatal("a repeated refresh lost the sign-in", err)
+	}
+	if _, err := d.OAuthAccess(ctx, lost.AccessToken, req.Resource); !errors.Is(err, ErrNotFound) {
+		t.Fatal("replaced access accepted", err)
+	}
+	now = now.Add(365 * 24 * time.Hour)
+	if _, err := d.OAuthAccess(ctx, next.AccessToken, req.Resource); err != nil {
+		t.Fatal("the upgraded sign-in ended by itself", err)
 	}
 	tok = redeem(code())
 	if _, err := d.db.ExecContext(ctx, d.db.SQL("UPDATE workspaces SET token_digest=? WHERE id=?"), TokenHash("rotated"), ws); err != nil {
@@ -69,7 +86,7 @@ func TestOAuthExpiryAndRotation(t *testing.T) {
 	if _, err := d.OAuthAccess(ctx, tok.AccessToken, req.Resource); !errors.Is(err, ErrNotFound) {
 		t.Fatal("rotation left access active", err)
 	}
-	if _, err := d.ExchangeOAuth(ctx, origin, true, tok.RefreshToken, narrow); !errors.Is(err, ErrNotFound) {
+	if _, err := d.ExchangeOAuth(ctx, origin, true, legacy, narrow); !errors.Is(err, ErrNotFound) {
 		t.Fatal("rotation left refresh active", err)
 	}
 }
