@@ -2,14 +2,14 @@
 // Each browser document belongs to one workspace (see workspacePath.ts), so switching loads a new document.
 import { type ReactNode, useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { api, cacheSpaces, cachedSpaces, errText, type Space, useMe, useProfile } from './api'
+import { api, cacheSpaces, cachedSpaces, errText, type Space, useMe, useProfile, useProjects, useProjectsMeta } from './api'
 import { useOnline } from './connection'
 import { launchSettled } from './launchFile'
 import { tr } from './i18n'
 import { Icon } from './icons'
 import { ProjectIconPicker } from './ProjectIconPicker'
 import { Link } from './router'
-import { Dialog, ErrorPage, MENUITEM, MENUSEP, Menu, SettingsRow, SettingsSection, btn, btnPri, cap, textInput } from './ui'
+import { Dialog, ErrorPage, ExportLink, MENUITEM, MENUSEP, Menu, SettingsRow, SettingsSection, btn, btnPri, cap, textInput } from './ui'
 import { workspaceApi, workspaceSlug } from './workspacePath'
 
 // Starts from the list saved by the last load (switching reloads the page), then replaces it with the server's answer.
@@ -168,6 +168,10 @@ export function WorkspaceGeneral() {
   const spaces = useSpaces()
   const current = spaces.data?.find((s) => s.slug === workspaceSlug)
   const change = useChangeSpace()
+  const ids = (useProjects().data ?? []).map((p) => p.id)
+  const meta = useProjectsMeta(ids)
+  // Projects share status keys; the filter offers each key once.
+  const exportStatuses = [...new Map(ids.flatMap((id) => meta[id].statuses).map((s) => [s.key, s])).values()]
   if (!current) return null
   const canArchive = (spaces.data ?? []).filter((s) => !s.archived_at).length > 1
   return (
@@ -185,8 +189,8 @@ export function WorkspaceGeneral() {
         </SettingsRow>
       </SettingsSection>
       <SettingsSection title={tr('Данные')}>
-        <SettingsRow label={tr('Экспорт')} hint={tr('Все проекты, задачи, заметки и вики этого пространства одним JSON-файлом.')}>
-          <div><a className={btn} href={workspaceApi('/api/export')} download><Icon name="down" size={15} />{tr('Скачать JSON')}</a></div>
+        <SettingsRow label={tr('Экспорт')} hint={tr('Все проекты, задачи, заметки и вики этого пространства одним JSON-файлом. Период и статусы сужают выгрузку задач.')}>
+          <ExportLink path={workspaceApi('/api/export')} statuses={exportStatuses} className={btn}><Icon name="down" size={15} />{tr('Скачать JSON')}</ExportLink>
         </SettingsRow>
         <SettingsRow label={tr('Корзина')} hint={tr('Удалённые задачи и проекты можно восстановить.')}>
           <div><Link to="/trash" className={btn}><Icon name="trash" size={15} />{tr('Открыть корзину')}</Link></div>

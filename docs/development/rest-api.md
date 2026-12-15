@@ -19,7 +19,7 @@ Prefix planner requests with `/api/workspaces/{ref}/`, including `projects`, `ta
 
 ## Planner endpoints
 
-Paged project, task, trash and Today reads accept `limit` and `offset` (up to 100 rows per page). Use task summaries for lists. Large detail pages may require a smaller page size. Export streams the full snapshot.
+Paged project, task, trash and Today reads accept `limit` and `offset` (up to 100 rows per page). Use task summaries for lists. Large detail pages may require a smaller page size. Export streams the full snapshot. Both export endpoints take an optional filter: `date=created|done` with `from` and/or `to` (inclusive `YYYY-MM-DD` days in UTC), and `status=key1,key2` (status keys). A filter narrows the tasks, and notes and history follow them; history without a task is left out. Projects, statuses, labels, fields, views, wiki pages and HTML documents stay whole. A bad filter returns 400 `validation`.
 
 | Method and path | Purpose |
 |---|---|

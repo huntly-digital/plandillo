@@ -127,6 +127,43 @@ export function Select<T extends string>({ value, options, onChange, label, show
   )
 }
 
+const dateIn = 'h-8 rounded-md border border-ln bg-sf px-2 text-[13px] text-tx shadow-xs focus:border-ring focus:ring-[3px] focus:ring-ring/30 focus:outline-none'
+
+/** A JSON export link with an optional period and status filter; without a filter it downloads everything, as before. */
+export function ExportLink({ path, statuses, className, children }: { path: string; statuses: { key: string; name: string }[]; className: string; children: ReactNode }) {
+  const [date, setDate] = useState<'created' | 'done'>('created')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [keys, setKeys] = useState<string[]>([])
+  const q = new URLSearchParams()
+  if (from || to) q.set('date', date)
+  if (from) q.set('from', from)
+  if (to) q.set('to', to)
+  if (keys.length) q.set('status', keys.join(','))
+  const query = q.toString()
+  const chosen = statuses.filter((s) => keys.includes(s.key)).map((s) => s.name)
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Select label={tr('Период')} showLabel value={date} onChange={setDate}
+        options={[{ value: 'created', label: tr('по дате создания') }, { value: 'done', label: tr('по дате завершения') }]} />
+      <input className={dateIn} type="date" aria-label={tr('С даты')} value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+      <span className="text-t3">–</span>
+      <input className={dateIn} type="date" aria-label={tr('По дату')} value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+      <Menu label={<span className="max-w-60 truncate">{tr('Статусы')}{chosen.length > 0 && ': ' + chosen.join(', ')}</span>}>
+        {() => statuses.map((s) => {
+          const on = keys.includes(s.key)
+          return (
+            <button key={s.key} type="button" role="menuitemcheckbox" aria-checked={on} className={MENUITEM} onClick={() => setKeys(on ? keys.filter((k) => k !== s.key) : [...keys, s.key])}>
+              <span className="grow truncate">{s.name}</span>{on && <Icon name="check" size={14} sw={2.2} />}
+            </button>
+          )
+        })}
+      </Menu>
+      <a className={className} href={path + (query ? '?' + query : '')} download>{children}</a>
+    </div>
+  )
+}
+
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])'
 
 /** Keeps Tab inside a dialog and gives focus back to what opened it when it closes. Put the ref on a tabIndex={-1} element. */

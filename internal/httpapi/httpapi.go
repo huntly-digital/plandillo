@@ -987,7 +987,12 @@ func (a *api) sendExport(w http.ResponseWriter, r *http.Request, projectID int64
 	controller := http.NewResponseController(w)
 	defer func() { _ = controller.SetWriteDeadline(time.Time{}) }()
 	started := false
-	err := a.svc.WriteExport(ctx, projectID, exportWriter{w, controller, deadline}, func(stamp string) {
+	q := r.URL.Query()
+	f := store.ExportFilter{Date: q.Get("date"), From: q.Get("from"), To: q.Get("to")}
+	if v := q.Get("status"); v != "" {
+		f.Statuses = strings.Split(v, ",")
+	}
+	err := a.svc.WriteExport(ctx, projectID, f, exportWriter{w, controller, deadline}, func(stamp string) {
 		started = true
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="plandillo-export-`+stamp[:10]+`.json"`)
