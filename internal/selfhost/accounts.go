@@ -226,6 +226,29 @@ func (h *handler) issueRecovery(w http.ResponseWriter, r *http.Request, u auth.U
 	})
 }
 
+// recoverySaved ends the reminder about an unsaved recovery code. The code itself is enough, because a password reset
+// shows one before signing in; without it the session's owner confirms.
+func (h *handler) recoverySaved(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Code string }
+	if !decode(w, r, &in) {
+		return
+	}
+	save := func(err error) {
+		if err != nil {
+			internalError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+	if in.Code != "" {
+		save(h.Auth.RecoveryCodeSaved(r.Context(), in.Code))
+		return
+	}
+	h.authed(func(_ http.ResponseWriter, r *http.Request, u auth.User) {
+		save(h.Auth.RecoverySaved(r.Context(), u.ID))
+	})(w, r)
+}
+
 // mcpToken reveals or rotates a workspace's MCP token once the owner confirms the password: the bearer outlives
 // sign-out and password changes, so a stolen browser session alone must not turn into it.
 func (h *handler) mcpToken(rotate bool) func(http.ResponseWriter, *http.Request, auth.User) {

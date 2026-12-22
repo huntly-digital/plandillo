@@ -90,7 +90,8 @@ CREATE TABLE IF NOT EXISTS registration (
 INSERT INTO registration (id,mode) VALUES (1,'invite') ON CONFLICT (id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS account_access (
  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
- recovery_hash TEXT NOT NULL DEFAULT ''
+ recovery_hash TEXT NOT NULL DEFAULT '',
+ recovery_unsaved INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS passkey_owners (
  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

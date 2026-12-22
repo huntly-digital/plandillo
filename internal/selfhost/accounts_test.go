@@ -90,6 +90,55 @@ func TestRegistrationModesAndRecovery(t *testing.T) {
 	}
 }
 
+// A reloaded page loses the code it showed, so /me keeps saying it is unsaved until the owner confirms.
+func TestUnsavedRecoveryCode(t *testing.T) {
+	s := newServer(t)
+	code := func(r *httptest.ResponseRecorder) string {
+		t.Helper()
+		var out struct {
+			Recovery string `json:"recovery_code"`
+		}
+		if err := json.Unmarshal(r.Body.Bytes(), &out); err != nil || r.Code != 200 || out.Recovery == "" {
+			t.Fatalf("no recovery code: %d %s", r.Code, r.Body)
+		}
+		return out.Recovery
+	}
+	unsaved := func(c *http.Cookie, want bool) {
+		t.Helper()
+		r := s.do("GET", "/api/auth/me", "", c, nil)
+		if got := strings.Contains(r.Body.String(), `"recovery_unsaved":true`); r.Code != 200 || got != want {
+			t.Fatalf("unsaved = %v, want %v: %d %s", got, want, r.Code, r.Body)
+		}
+	}
+	saved := func(body string, c *http.Cookie, status int) {
+		t.Helper()
+		if r := s.do("POST", "/api/auth/recovery-code/saved", body, c, nil); r.Code != status {
+			t.Fatalf("saved: %d, want %d", r.Code, status)
+		}
+	}
+	r := s.do("POST", "/api/auth/setup", jsonBody("username", "owner", "password", testPassword), nil, nil)
+	first, c := code(r), sessionCookie(r)
+	unsaved(c, true)
+	saved(`{}`, nil, 401)
+	unsaved(c, true)
+	saved(`{}`, c, 204)
+	unsaved(c, false)
+
+	second := code(s.do("POST", "/api/auth/recovery-code", jsonBody("password", testPassword), c, nil))
+	unsaved(c, true)
+	saved(jsonBody("code", first), c, 204) // replaced: says nothing about the current code
+	unsaved(c, true)
+	saved(jsonBody("code", second), c, 204)
+	unsaved(c, false)
+
+	// A password reset shows the next code before there is a session.
+	third := code(s.do("POST", "/api/auth/recover", jsonBody("username", "owner", "code", second, "password", "new-password-123"), nil, nil))
+	c = sessionCookie(s.login("owner", "new-password-123", nil))
+	unsaved(c, true)
+	saved(jsonBody("code", third), nil, 204)
+	unsaved(c, false)
+}
+
 func TestOwnerIsolationAcrossChannels(t *testing.T) {
 	s := newServer(t)
 	a, wa := s.addUser("one")

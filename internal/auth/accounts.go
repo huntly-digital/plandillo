@@ -174,7 +174,7 @@ func replaceRecovery(tx *database.Tx, id int64) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	_, err = tx.Exec("INSERT INTO account_access(user_id,recovery_hash) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET recovery_hash=excluded.recovery_hash", id, hash)
+	_, err = tx.Exec("INSERT INTO account_access(user_id,recovery_hash,recovery_unsaved) VALUES (?,?,1) ON CONFLICT(user_id) DO UPDATE SET recovery_hash=excluded.recovery_hash,recovery_unsaved=1", id, hash)
 	return code, err
 }
 
@@ -190,6 +190,26 @@ func (d *DB) IssueRecovery(ctx context.Context, id int64) (string, error) {
 		return "", err
 	}
 	return code, tx.Commit()
+}
+
+// RecoveryUnsaved reports whether the owner was shown a recovery code and never confirmed saving it.
+func (d *DB) RecoveryUnsaved(ctx context.Context, id int64) (bool, error) {
+	var unsaved bool
+	err := d.db.QueryRowContext(ctx, d.db.SQL("SELECT EXISTS(SELECT 1 FROM account_access WHERE user_id=? AND recovery_unsaved=1)"), id).Scan(&unsaved)
+	return unsaved, err
+}
+
+// RecoverySaved records that the owner keeps their current code.
+func (d *DB) RecoverySaved(ctx context.Context, id int64) error {
+	_, err := d.db.ExecContext(ctx, d.db.SQL("UPDATE account_access SET recovery_unsaved=0 WHERE user_id=?"), id)
+	return err
+}
+
+// RecoveryCodeSaved is RecoverySaved for whoever holds the code: after a password reset there is no session yet.
+// A code that has been replaced since changes nothing.
+func (d *DB) RecoveryCodeSaved(ctx context.Context, code string) error {
+	_, err := d.db.ExecContext(ctx, d.db.SQL("UPDATE account_access SET recovery_unsaved=0 WHERE recovery_hash=?"), TokenHash(code))
+	return err
 }
 
 // Recover consumes a valid credential and rotates all access before releasing the transaction.

@@ -117,6 +117,7 @@ func Handler(o Options) http.Handler {
 		r.Post("/api/auth/register", smallCredentials(h.limitSignup("signup", h.acceptInvite)))
 		r.Post("/api/auth/recover", smallCredentials(h.limitSignup("recover", h.recoverAccount)))
 		r.Post("/api/auth/recovery-code", smallCredentials(h.authed(h.issueRecovery)))
+		r.Post("/api/auth/recovery-code/saved", smallCredentials(h.recoverySaved))
 		r.Delete("/api/auth/account", smallCredentials(h.authed(h.deleteUser)))
 		r.Put("/api/admin/registration", smallCredentials(h.admin(h.setRegistration))) // body read is bounded before the admin check
 		r.Put("/api/admin/users/{id}/blocked", h.exclusive(h.admin(h.setBlocked)))
@@ -238,6 +239,16 @@ func (h *handler) me(w http.ResponseWriter, r *http.Request) {
 			mode = "local"
 		}
 		out := map[string]any{"mode": mode, "user": u, "version": service.Version}
+		if h.LocalID == 0 {
+			unsaved, err := h.Auth.RecoveryUnsaved(r.Context(), u.ID)
+			if err != nil {
+				internalError(w, err)
+				return
+			}
+			if unsaved {
+				out["recovery_unsaved"] = true
+			}
+		}
 		// Only whoever can update the server hears about a new release.
 		if h.Update != nil && (h.LocalID != 0 || u.IsAdmin) {
 			if rel := h.Update(); rel != nil {

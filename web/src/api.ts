@@ -91,7 +91,7 @@ export type Registration = 'open' | 'invite' | 'closed'
 type Recovery = { recovery_code: string }
 /** A newer stable release, sent only to whoever can update the server (the owner, or an administrator). */
 export type ServerUpdate = { version: string; url: string; docker: boolean }
-export type Me = { mode: 'local' | 'selfhost'; setup?: boolean; user?: AuthUser; version?: string; update?: ServerUpdate }
+export type Me = { mode: 'local' | 'selfhost'; setup?: boolean; user?: AuthUser; version?: string; update?: ServerUpdate; recovery_unsaved?: boolean }
 type BackupFile = { name: string; size: number; created_at: string }
 type Backups = { available: boolean; keep?: number; backups: BackupFile[] }
 export type AdminInvite = { id: number; created_at: string; expires_at: string }
@@ -389,6 +389,8 @@ export const api = {
   register: (username: string, password: string) => req<AuthUser & Recovery>('POST', '/api/auth/register', { username, password }),
   recover: (username: string, code: string, password: string) => req<Recovery>('POST', '/api/auth/recover', { username, code, password }),
   issueRecovery: (password: string) => req<Recovery>('POST', '/api/auth/recovery-code', { password }),
+  /** Ends the reminder: by the code itself (a password reset has no session yet) or for the signed-in owner. */
+  recoverySaved: (code?: string) => req<void>('POST', '/api/auth/recovery-code/saved', { code }),
   blockUser: (id: number, blocked: boolean) => req<void>('PUT', `/api/admin/users/${id}/blocked`, { blocked }),
   deleteAccount: (password: string) => req<void>('DELETE', '/api/auth/account', { password }),
   profile: () => req<Profile>('GET', '/api/profile'),

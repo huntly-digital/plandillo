@@ -25,6 +25,8 @@ var migrations = []migration{
 	{4, "task images", addTaskImages},
 	{5, "project repository link", addProjectRepo},
 	{6, "codex launches", addLaunchRequests},
+	// 7 is "workspace agents" on the dev branch: databases that ran that build have it recorded.
+	{8, "unsaved recovery code", addRecoveryUnsaved},
 }
 
 type migration struct {
@@ -322,5 +324,20 @@ func addLaunchRequests(tx *Tx) error {
 		ddl += "CREATE TRIGGER account_bytes AFTER INSERT OR UPDATE OR DELETE ON launch_requests FOR EACH ROW EXECUTE FUNCTION account_workspace_bytes();"
 	}
 	_, err := tx.Exec(ddl)
+	return err
+}
+
+// addRecoveryUnsaved marks a recovery code whose owner has not confirmed saving it. Accounts from before the step count
+// as confirmed. Without an account_access table yet the auth schema creates it with the column.
+func addRecoveryUnsaved(tx *Tx) error {
+	q := "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='account_access')"
+	if tx.Postgres() {
+		q = "SELECT to_regclass('account_access') IS NOT NULL"
+	}
+	var exists bool
+	if err := tx.QueryRow(q).Scan(&exists); err != nil || !exists {
+		return err
+	}
+	_, err := tx.Exec(tx.db.catalogDDL("ALTER TABLE account_access ADD COLUMN recovery_unsaved INTEGER NOT NULL DEFAULT 0"))
 	return err
 }

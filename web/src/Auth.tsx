@@ -2,7 +2,7 @@
 // shows setup, login or invite screens. In local mode, or with a session, it renders the app untouched.
 import { type ChangeEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, api, errText, errorKind, useMe } from './api'
+import { ApiError, type Me, api, errText, errorKind, useMe } from './api'
 import { Icon } from './icons'
 import { PasskeyLogin } from './Passkeys'
 import { PlandilloLogo } from './PlandilloLogo'
@@ -259,6 +259,7 @@ function Guest({ path, saved }: { path: string; saved: Saved }) {
 }
 
 function SaveCode({ code, onDone }: { code: string; onDone: () => void }) {
+  const confirm = useMutation({ gcTime: 0, mutationFn: () => api.recoverySaved(code), onSuccess: onDone })
   const field = useRef<HTMLTextAreaElement>(null)
   const [copied, setCopied] = useState<'done' | 'manual' | null>(null)
   const download = () => {
@@ -283,15 +284,33 @@ function SaveCode({ code, onDone }: { code: string; onDone: () => void }) {
         </div>
         {copied === 'manual' && <span className="text-xs text-t2" role="status">{tr('Выделено — нажмите Ctrl+C')}</span>}
       </div>
-      <button type="button" className={bigPri} onClick={onDone}>{tr('Код сохранён, продолжить')}</button>
+      {confirm.isError && <p className="text-[13px] text-rd" role="alert">{errText(confirm.error)}</p>}
+      <button type="button" className={bigPri} disabled={confirm.isPending} onClick={() => confirm.mutate()}>{tr('Код сохранён, продолжить')}</button>
     </AuthShell>
+  )
+}
+
+// The page that showed the code was reloaded (iOS does that to a background tab) before the owner confirmed saving it.
+function UnsavedCode({ onIssued, onDone }: { onIssued: (code: string) => void; onDone: () => void }) {
+  const confirm = useMutation({ mutationFn: () => api.recoverySaved(), onSuccess: onDone })
+  return (
+    <AuthForm head={<Tile icon="shield" />} title={tr('Вы не сохранили резервный код')} submit={tr('Выпустить новый код')}
+      text={tr('Страница закрылась раньше, чем вы подтвердили, что код сохранён. Выпустите новый: предыдущий перестанет действовать.')}
+      fields={[{ key: 'password', label: 'Текущий пароль', password: true, autoComplete: 'current-password' }]}
+      onSubmit={(v) => api.issueRecovery(v.password).then((r) => onIssued(r.recovery_code))}
+      footer={<>
+        <button type="button" className="self-start text-[13px] text-t2 hover:text-tx" disabled={confirm.isPending} onClick={() => confirm.mutate()}>{tr('Код уже сохранён, продолжить')}</button>
+        {confirm.isError && <p className="text-[13px] text-rd" role="alert">{errText(confirm.error)}</p>}
+      </>} />
   )
 }
 
 export function Gate({ children }: { children: ReactNode }) {
   const me = useMe()
   const [returnPath] = useState(() => location.pathname === '/oauth/authorize' ? location.pathname + location.search : '/')
+  const qc = useQueryClient()
   const [issued, setIssued] = useState<IssuedCode | null>(null)
+  const [entered, setEntered] = useState(false)
   const { path } = useRoute()
   useLang() // re-render the login screens when the language changes (App does the same for the app)
 
@@ -318,15 +337,28 @@ export function Gate({ children }: { children: ReactNode }) {
     if (leaving) navigate(returnPath, true)
   }, [leaving, returnPath])
 
+  // Asked once, before the app opens: a code issued in the settings must not close the page that shows it when the tab
+  // gets focus back. Offline neither answer can be sent.
+  const unsaved = inApp && !entered && !!me.data?.recovery_unsaved && errorKind(me.error) !== 'offline'
+  const fresh = me.isFetchedAfterMount // not the copy restored from the device
+  useEffect(() => {
+    if (inApp && fresh && !issued && !unsaved) setEntered(true)
+  }, [inApp, fresh, issued, unsaved])
+  const codeSaved = () => {
+    qc.setQueryData<Me>(['me'], (v) => v && { ...v, recovery_unsaved: undefined })
+    setIssued(null)
+  }
+
   const wrap = (el: ReactNode) => <div className="min-h-screen bg-bg text-tx">{el}</div>
   const saved: Saved = ({ recovery_code, id }) => { setIssued({ recovery_code, id }); navigate(returnPath, true) }
   // Registration signs in the new owner, while recovery issues a code on the guest screen.
-  if (issued && (issued.id === undefined ? loggedOut : me.data?.user?.id === issued.id)) return wrap(<SaveCode code={issued.recovery_code} onDone={() => setIssued(null)} />)
+  if (issued && (issued.id === undefined ? loggedOut : me.data?.user?.id === issued.id)) return wrap(<SaveCode code={issued.recovery_code} onDone={codeSaved} />)
   if (me.isPending) return <div className="min-h-screen bg-bg" /> // no flash of the app
   if (loggedOut) {
     return wrap(<Guest key={path} path={path} saved={saved} />)
   }
   if (leaving) return null
+  if (unsaved) return wrap(<UnsavedCode onIssued={(recovery_code) => setIssued({ id: me.data?.user?.id, recovery_code })} onDone={codeSaved} />)
   if (inApp) return <>{children}</>
   if (me.data?.setup) return wrap(<Setup saved={saved} />)
   return <ErrorPage full kind={me.error ? undefined : 'offline'} error={me.error}
