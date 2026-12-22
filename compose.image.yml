@@ -1,0 +1,9 @@
+# Runs the published image instead of building from source (Docker Compose 2.24.4 or newer). Add it after another Compose
+# file: docker compose -f compose.selfhost.yml -f compose.image.yml up -d
+services:
+  plandillo:
+    image: ghcr.io/huntly-digital/plandillo:latest
+    build: !reset null
+  code-runner:
+    image: ghcr.io/huntly-digital/plandillo:latest
+    build: !reset null
