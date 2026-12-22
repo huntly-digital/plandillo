@@ -41,6 +41,8 @@ The browser opens: pick the workspace and approve. Clear the write checkbox for 
 plandillo-cli login https://plans.example.com --with-token < token.txt
 ```
 
+To approve in a browser on another device, such as your phone, see [Connecting remotely](agents.md#connecting-remotely).
+
 In CI, set `PLANDILLO_URL` and `PLANDILLO_TOKEN` as secrets instead; the token overrides any saved sign-in. Check the result with `plandillo-cli status`.
 
 The sign-in is saved in your config directory (`plandillo/cli.json`, readable only by you) and sent only to the board it belongs to. For a second board, point `PLANDILLO_CLI_CONFIG` at another file. `plandillo-cli logout` deletes it.
