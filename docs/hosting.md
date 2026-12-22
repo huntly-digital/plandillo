@@ -308,11 +308,14 @@ Operational details:
 
 The Compose files build Plandillo from the source checkout. [`compose.image.yml`](../compose.image.yml) switches both services, the server and the Code Mode worker, to the published `ghcr.io/huntly-digital/plandillo:latest` image for Intel/AMD and ARM64. It needs Docker Compose 2.24.4 or newer.
 
-**Published image.** Put `compose.selfhost.yml` and `compose.image.yml` in one directory; no checkout is needed. Name both in `.env`, so that every `docker compose` command there uses them:
+**Published image.** Put `compose.selfhost.yml` and `compose.image.yml` in one directory; no checkout is needed. For a new installation, create the data directory before the first start, so that Docker does not create it as root, and save its owner and both file names in `.env`. Every `docker compose` command in that directory then uses them:
 
 ```sh
-COMPOSE_FILE=compose.selfhost.yml:compose.image.yml
+mkdir -p -m 700 data
+printf 'COMPOSE_FILE=compose.selfhost.yml:compose.image.yml\nPLANDILLO_UID=%s\nPLANDILLO_GID=%s\n' "$(id -u)" "$(id -g)" >> .env
 ```
+
+Run this as the non-root user that will own the data. Set `PLANDILLO_ALLOWED_HOSTS` in the same file to your domain.
 
 Start with `docker compose up -d`. Update with `docker compose pull && docker compose up -d`. To stay on one release, replace `:latest` in both places with its version, such as `:1.0.6`. Without `COMPOSE_FILE`, pass the files in this order: `docker compose -f compose.selfhost.yml -f compose.image.yml up -d`. The same override works after `compose.local.yml`, which also needs `compose.selfhost.yml` beside it.
 
