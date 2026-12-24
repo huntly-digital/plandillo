@@ -129,6 +129,21 @@ func testFreshCatalog(t *testing.T, db *DB, tx *Tx) {
 	}
 }
 
+// Accounts that exist before the step are not asked about a code they were shown long ago.
+func TestRecoveryUnsavedMigration(t *testing.T) { eachEngine(t, testRecoveryUnsaved) }
+func testRecoveryUnsaved(t *testing.T, db *DB, tx *Tx) {
+	if _, err := tx.Exec(db.catalogDDL(oldCatalog(db) + "CREATE TABLE account_access(user_id INTEGER PRIMARY KEY, recovery_hash TEXT NOT NULL DEFAULT '');INSERT INTO account_access(user_id,recovery_hash) VALUES (1,'h');")); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.EnsureCatalog(tx); err != nil {
+		t.Fatal(err)
+	}
+	var unsaved int
+	if err := tx.QueryRow("SELECT recovery_unsaved FROM account_access").Scan(&unsaved); err != nil || unsaved != 0 {
+		t.Fatalf("recovery_unsaved = %d, %v", unsaved, err)
+	}
+}
+
 func TestBackupBeforeMigrations(t *testing.T) {
 	dir := t.TempDir()
 	path, backups := filepath.Join(dir, "plandillo.db"), filepath.Join(dir, "backups")

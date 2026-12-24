@@ -174,7 +174,7 @@ func replaceRecovery(tx *database.Tx, id int64) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	_, err = tx.Exec("INSERT INTO account_access(user_id,recovery_hash) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET recovery_hash=excluded.recovery_hash", id, hash)
+	_, err = tx.Exec("INSERT INTO account_access(user_id,recovery_hash,recovery_unsaved) VALUES (?,?,1) ON CONFLICT(user_id) DO UPDATE SET recovery_hash=excluded.recovery_hash,recovery_unsaved=1", id, hash)
 	return code, err
 }
 
@@ -190,6 +190,40 @@ func (d *DB) IssueRecovery(ctx context.Context, id int64) (string, error) {
 		return "", err
 	}
 	return code, tx.Commit()
+}
+
+// recoveryRevision names a code without revealing it: the start of the hash of a random token.
+const recoveryRevision = "substr(recovery_hash,1,12)"
+
+// RecoveryUnsaved returns the revision of a recovery code the owner was shown and never confirmed saving, or "".
+func (d *DB) RecoveryUnsaved(ctx context.Context, id int64) (string, error) {
+	var revision string
+	err := d.db.QueryRowContext(ctx, d.db.SQL("SELECT "+recoveryRevision+" FROM account_access WHERE user_id=? AND recovery_unsaved=1"), id).Scan(&revision)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return revision, err
+}
+
+// RecoverySaved records that the owner keeps the code of this revision, unless another one has replaced it.
+func (d *DB) RecoverySaved(ctx context.Context, id int64, revision string) error {
+	return d.recoverySaved(ctx, "user_id=? AND "+recoveryRevision+"=?", id, revision)
+}
+
+// RecoveryCodeSaved is RecoverySaved for whoever holds the code: after a password reset there is no session yet.
+func (d *DB) RecoveryCodeSaved(ctx context.Context, code string) error {
+	return d.recoverySaved(ctx, "recovery_hash=?", TokenHash(code))
+}
+
+func (d *DB) recoverySaved(ctx context.Context, where string, args ...any) error {
+	res, err := d.db.ExecContext(ctx, d.db.SQL("UPDATE account_access SET recovery_unsaved=0 WHERE "+where), args...)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n > 0 {
+		return err
+	}
+	return ErrCodeReplaced
 }
 
 // Recover consumes a valid credential and rotates all access before releasing the transaction.

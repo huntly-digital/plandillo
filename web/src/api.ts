@@ -91,7 +91,7 @@ export type Registration = 'open' | 'invite' | 'closed'
 type Recovery = { recovery_code: string }
 /** A newer stable release, sent only to whoever can update the server (the owner, or an administrator). */
 export type ServerUpdate = { version: string; url: string; docker: boolean }
-export type Me = { mode: 'local' | 'selfhost'; setup?: boolean; user?: AuthUser; version?: string; update?: ServerUpdate }
+export type Me = { mode: 'local' | 'selfhost'; setup?: boolean; user?: AuthUser; version?: string; update?: ServerUpdate; recovery_unsaved?: string }
 type BackupFile = { name: string; size: number; created_at: string }
 type Backups = { available: boolean; keep?: number; backups: BackupFile[] }
 export type AdminInvite = { id: number; created_at: string; expires_at: string }
@@ -139,6 +139,7 @@ const SERVER: Record<string, [string, string]> = {
   'password must be 10-128 characters': ['Пароль должен быть от 10 до 128 символов', 'Пароль має бути від 10 до 128 символів'],
   'cannot delete yourself': ['Нельзя удалить самого себя', 'Не можна видалити самого себе'],
   'not logged in': ['Сессия истекла, войдите снова', 'Сесія завершилася, увійдіть знову'],
+  'this recovery code has been replaced by a newer one': ['Этот резервный код уже заменён новым и не действует.', 'Цей резервний код уже замінено новим, він не діє.'],
   'registration is unavailable': ['Регистрация недоступна', 'Реєстрація недоступна'],
   'workspace limit reached': ['Достигнут предел рабочих пространств', 'Досягнуто ліміту робочих просторів'],
   'invalid credentials': ['Неверные учётные данные', 'Неправильні облікові дані'],
@@ -389,6 +390,8 @@ export const api = {
   register: (username: string, password: string) => req<AuthUser & Recovery>('POST', '/api/auth/register', { username, password }),
   recover: (username: string, code: string, password: string) => req<Recovery>('POST', '/api/auth/recover', { username, code, password }),
   issueRecovery: (password: string) => req<Recovery>('POST', '/api/auth/recovery-code', { password }),
+  /** Ends the reminder: by the code itself (a password reset has no session yet) or by the revision from /me. */
+  recoverySaved: (shown: { code: string } | { revision: string }) => req<void>('POST', '/api/auth/recovery-code/saved', shown),
   blockUser: (id: number, blocked: boolean) => req<void>('PUT', `/api/admin/users/${id}/blocked`, { blocked }),
   deleteAccount: (password: string) => req<void>('DELETE', '/api/auth/account', { password }),
   profile: () => req<Profile>('GET', '/api/profile'),

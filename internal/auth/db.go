@@ -21,6 +21,7 @@ var (
 	ErrTaken          = errors.New("username already taken")
 	ErrBadCredentials = errors.New("invalid username or password")
 	ErrNotFound       = errors.New("not found")
+	ErrCodeReplaced   = errors.New("this recovery code has been replaced by a newer one")
 	ErrSetupDone      = errors.New("setup already completed")
 	ErrInvalidInvite  = errors.New("invalid or expired invite")
 )
@@ -90,7 +91,8 @@ CREATE TABLE IF NOT EXISTS registration (
 INSERT INTO registration (id,mode) VALUES (1,'invite') ON CONFLICT (id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS account_access (
  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
- recovery_hash TEXT NOT NULL DEFAULT ''
+ recovery_hash TEXT NOT NULL DEFAULT '',
+ recovery_unsaved INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS passkey_owners (
  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

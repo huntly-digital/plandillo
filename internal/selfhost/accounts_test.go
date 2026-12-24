@@ -90,6 +90,62 @@ func TestRegistrationModesAndRecovery(t *testing.T) {
 	}
 }
 
+// A reloaded page loses the code it showed, so /me keeps saying it is unsaved until the owner confirms.
+func TestUnsavedRecoveryCode(t *testing.T) {
+	s := newServer(t)
+	code := func(r *httptest.ResponseRecorder) string {
+		t.Helper()
+		var out struct {
+			Recovery string `json:"recovery_code"`
+		}
+		if err := json.Unmarshal(r.Body.Bytes(), &out); err != nil || r.Code != 200 || out.Recovery == "" {
+			t.Fatalf("no recovery code: %d %s", r.Code, r.Body)
+		}
+		return out.Recovery
+	}
+	// The revision /me names while a code is unsaved, or "".
+	unsaved := func(c *http.Cookie, want bool) string {
+		t.Helper()
+		var me struct {
+			Revision string `json:"recovery_unsaved"`
+		}
+		r := s.do("GET", "/api/auth/me", "", c, nil)
+		if err := json.Unmarshal(r.Body.Bytes(), &me); err != nil || r.Code != 200 || (me.Revision != "") != want {
+			t.Fatalf("unsaved = %q, want %v: %d %s", me.Revision, want, r.Code, r.Body)
+		}
+		return me.Revision
+	}
+	saved := func(body string, c *http.Cookie, status int) {
+		t.Helper()
+		if r := s.do("POST", "/api/auth/recovery-code/saved", body, c, nil); r.Code != status {
+			t.Fatalf("saved: %d, want %d: %s", r.Code, status, r.Body)
+		}
+	}
+	r := s.do("POST", "/api/auth/setup", jsonBody("username", "owner", "password", testPassword), nil, nil)
+	first, c := code(r), sessionCookie(r)
+	firstRevision := unsaved(c, true)
+	saved(jsonBody("revision", firstRevision), nil, 401)
+	saved(`{}`, c, 400)
+	unsaved(c, true)
+	saved(jsonBody("revision", firstRevision), c, 204)
+	unsaved(c, false)
+
+	// Another tab still shows the first code or its reminder: neither may confirm the second one.
+	second := code(s.do("POST", "/api/auth/recovery-code", jsonBody("password", testPassword), c, nil))
+	saved(jsonBody("revision", firstRevision), c, 409)
+	saved(jsonBody("code", first), c, 409)
+	unsaved(c, true)
+	saved(jsonBody("code", second), c, 204)
+	unsaved(c, false)
+
+	// A password reset shows the next code before there is a session.
+	third := code(s.do("POST", "/api/auth/recover", jsonBody("username", "owner", "code", second, "password", "new-password-123"), nil, nil))
+	c = sessionCookie(s.login("owner", "new-password-123", nil))
+	unsaved(c, true)
+	saved(jsonBody("code", third), nil, 204)
+	unsaved(c, false)
+}
+
 func TestOwnerIsolationAcrossChannels(t *testing.T) {
 	s := newServer(t)
 	a, wa := s.addUser("one")
