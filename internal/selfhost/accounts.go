@@ -227,15 +227,15 @@ func (h *handler) issueRecovery(w http.ResponseWriter, r *http.Request, u auth.U
 }
 
 // recoverySaved ends the reminder about an unsaved recovery code. The code itself is enough, because a password reset
-// shows one before signing in; without it the session's owner confirms.
+// shows one before signing in; without it the session's owner confirms the revision that /me named.
 func (h *handler) recoverySaved(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Code string }
+	var in struct{ Code, Revision string }
 	if !decode(w, r, &in) {
 		return
 	}
 	save := func(err error) {
 		if err != nil {
-			internalError(w, err)
+			credentialError(w, err)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -245,7 +245,11 @@ func (h *handler) recoverySaved(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.authed(func(_ http.ResponseWriter, r *http.Request, u auth.User) {
-		save(h.Auth.RecoverySaved(r.Context(), u.ID))
+		if in.Revision == "" {
+			writeError(w, 400, "validation", "code or revision required")
+			return
+		}
+		save(h.Auth.RecoverySaved(r.Context(), u.ID, in.Revision))
 	})(w, r)
 }
 

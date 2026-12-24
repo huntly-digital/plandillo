@@ -21,6 +21,7 @@ var (
 	ErrTaken          = errors.New("username already taken")
 	ErrBadCredentials = errors.New("invalid username or password")
 	ErrNotFound       = errors.New("not found")
+	ErrCodeReplaced   = errors.New("this recovery code has been replaced by a newer one")
 	ErrSetupDone      = errors.New("setup already completed")
 	ErrInvalidInvite  = errors.New("invalid or expired invite")
 )

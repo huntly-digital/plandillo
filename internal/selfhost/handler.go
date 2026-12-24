@@ -245,8 +245,8 @@ func (h *handler) me(w http.ResponseWriter, r *http.Request) {
 				internalError(w, err)
 				return
 			}
-			if unsaved {
-				out["recovery_unsaved"] = true
+			if unsaved != "" {
+				out["recovery_unsaved"] = unsaved
 			}
 		}
 		// Only whoever can update the server hears about a new release.
@@ -428,6 +428,8 @@ func credentialError(w http.ResponseWriter, err error) {
 		writeError(w, 403, "forbidden", err.Error())
 	case errors.Is(err, auth.ErrCapacity):
 		writeError(w, 409, "capacity", err.Error())
+	case errors.Is(err, auth.ErrCodeReplaced):
+		writeError(w, 409, "code_replaced", err.Error())
 	case errors.Is(err, auth.ErrBadCredentials):
 		writeError(w, 401, "invalid_credentials", "invalid credentials")
 	case errors.Is(err, auth.ErrNotFound):

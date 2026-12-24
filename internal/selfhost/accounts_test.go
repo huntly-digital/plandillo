@@ -103,30 +103,37 @@ func TestUnsavedRecoveryCode(t *testing.T) {
 		}
 		return out.Recovery
 	}
-	unsaved := func(c *http.Cookie, want bool) {
+	// The revision /me names while a code is unsaved, or "".
+	unsaved := func(c *http.Cookie, want bool) string {
 		t.Helper()
-		r := s.do("GET", "/api/auth/me", "", c, nil)
-		if got := strings.Contains(r.Body.String(), `"recovery_unsaved":true`); r.Code != 200 || got != want {
-			t.Fatalf("unsaved = %v, want %v: %d %s", got, want, r.Code, r.Body)
+		var me struct {
+			Revision string `json:"recovery_unsaved"`
 		}
+		r := s.do("GET", "/api/auth/me", "", c, nil)
+		if err := json.Unmarshal(r.Body.Bytes(), &me); err != nil || r.Code != 200 || (me.Revision != "") != want {
+			t.Fatalf("unsaved = %q, want %v: %d %s", me.Revision, want, r.Code, r.Body)
+		}
+		return me.Revision
 	}
 	saved := func(body string, c *http.Cookie, status int) {
 		t.Helper()
 		if r := s.do("POST", "/api/auth/recovery-code/saved", body, c, nil); r.Code != status {
-			t.Fatalf("saved: %d, want %d", r.Code, status)
+			t.Fatalf("saved: %d, want %d: %s", r.Code, status, r.Body)
 		}
 	}
 	r := s.do("POST", "/api/auth/setup", jsonBody("username", "owner", "password", testPassword), nil, nil)
 	first, c := code(r), sessionCookie(r)
+	firstRevision := unsaved(c, true)
+	saved(jsonBody("revision", firstRevision), nil, 401)
+	saved(`{}`, c, 400)
 	unsaved(c, true)
-	saved(`{}`, nil, 401)
-	unsaved(c, true)
-	saved(`{}`, c, 204)
+	saved(jsonBody("revision", firstRevision), c, 204)
 	unsaved(c, false)
 
+	// Another tab still shows the first code or its reminder: neither may confirm the second one.
 	second := code(s.do("POST", "/api/auth/recovery-code", jsonBody("password", testPassword), c, nil))
-	unsaved(c, true)
-	saved(jsonBody("code", first), c, 204) // replaced: says nothing about the current code
+	saved(jsonBody("revision", firstRevision), c, 409)
+	saved(jsonBody("code", first), c, 409)
 	unsaved(c, true)
 	saved(jsonBody("code", second), c, 204)
 	unsaved(c, false)

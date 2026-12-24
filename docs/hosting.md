@@ -207,7 +207,7 @@ Limits:
 | `POST /api/auth/passkeys/login/begin`, `POST /api/auth/passkeys/login/finish` | Request sign-in options, then submit the signed response to open the owner's session. Both ceremonies use the same browser, exact origin and a five-minute single-use challenge |
 | `GET /api/auth/passkeys`, `DELETE /api/auth/passkeys/{id}` | List your key names and IDs or revoke one with your current `password` |
 | `POST /api/auth/recovery-code`, `POST /api/auth/recover` | Issue a code with the signed-in owner's password, or reset using username, code and new password (`password`). Both return `recovery_code` |
-| `POST /api/auth/recovery-code/saved` | Confirm that the code is saved, with `{"code":"…"}` or, when signed in, `{}`. Until then `GET /api/auth/me` returns `recovery_unsaved: true` |
+| `POST /api/auth/recovery-code/saved` | Confirm that the code is saved, with `{"code":"…"}` or, when signed in, `{"revision":"…"}`. Until then `GET /api/auth/me` returns that revision as `recovery_unsaved`. A code that has been replaced returns 409 `code_replaced` |
 | `PUT /api/admin/users/{id}/blocked` | Set `{"blocked":true}` or `false` as administrator |
 | `DELETE /api/auth/account` | Delete the signed-in owner's account with `{"password":"…"}` |
 | `POST /api/mcp/token`, `POST /api/mcp/token/rotate` | Show or rotate the workspace's MCP token with the owner's current `password` (under `/api/workspaces/{id}/` for another workspace). `GET /api/mcp/token` is refused |

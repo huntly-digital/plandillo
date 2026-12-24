@@ -189,6 +189,7 @@ export function Users({ me, inviting, onInvited }: { me: AuthUser; inviting: boo
 }
 
 function OwnerControls({ admin }: { admin: boolean }) {
+  const qc = useQueryClient()
   const [action, setAction] = useState<'code' | 'delete' | null>(null)
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -196,11 +197,17 @@ function OwnerControls({ admin }: { admin: boolean }) {
     gcTime: 0,
     mutationFn: async () => {
       if (action === 'delete') await api.deleteAccount(password)
-      else setCode((await api.issueRecovery(password)).recovery_code)
+      else {
+        setCode((await api.issueRecovery(password)).recovery_code)
+        void qc.invalidateQueries({ queryKey: ['me'] }) // the copy kept on the device must know the code is unsaved
+      }
     }, onSuccess: () => { setAction(null); setPassword('') },
   })
-  const saved = useMutation({ gcTime: 0, mutationFn: () => api.recoverySaved(code), onSuccess: () => setCode('') })
-  const select = (value: typeof action) => { confirm.reset(); setCode(''); setPassword(''); setAction(value) }
+  const saved = useMutation({
+    gcTime: 0, mutationFn: (code: string) => api.recoverySaved({ code }),
+    onSuccess: (_, code) => { setCode(shown => shown === code ? '' : shown); void qc.invalidateQueries({ queryKey: ['me'] }) },
+  })
+  const select = (value: typeof action) => { confirm.reset(); saved.reset(); setCode(''); setPassword(''); setAction(value) }
   const form = action && <form className="grid gap-2" onSubmit={e => { e.preventDefault(); if (!confirm.isPending) confirm.mutate() }}>
       <p className="text-sm">{action === 'delete' ? tr('Рабочие данные будут удалены. Для подтверждения введите пароль.') : tr('Предыдущий код перестанет действовать. Введите пароль.')}</p>
       <input className={input} aria-label={tr('Текущий пароль')} type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} />
@@ -211,9 +218,9 @@ function OwnerControls({ admin }: { admin: boolean }) {
     <section aria-labelledby="recovery-code" className="flex flex-col items-start gap-2 border-t border-ln pt-4">
       <h3 id="recovery-code" className="text-sm font-semibold">{tr('Резервный код')}</h3>
       <p className="text-[13px] text-t2">{tr('Одноразовый код для входа, если забудете пароль. Потеряли его — выпустите новый.')}</p>
-      <button className={btn} onClick={() => select('code')}>{tr('Новый резервный код')}</button>
+      <button className={btn} disabled={saved.isPending} onClick={() => select('code')}>{tr('Новый резервный код')}</button>
       {action === 'code' && form}
-      {code && <div role="status" className="grid w-full gap-2"><b>{tr('Сохраните резервный код')}</b><code className="select-all break-all">{code}</code><button className={btn} disabled={saved.isPending} onClick={() => saved.mutate()}>{tr('Код сохранён')}</button>
+      {code && <div role="status" className="grid w-full gap-2"><b>{tr('Сохраните резервный код')}</b><code className="select-all break-all">{code}</code><button className={btn} disabled={saved.isPending} onClick={() => saved.mutate(code)}>{tr('Код сохранён')}</button>
         {saved.isError && <p role="alert">{errText(saved.error)}</p>}</div>}
     </section>
     {!admin && <div className="flex flex-col items-start gap-2 border-t border-ln pt-4">

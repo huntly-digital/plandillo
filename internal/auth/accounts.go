@@ -192,24 +192,38 @@ func (d *DB) IssueRecovery(ctx context.Context, id int64) (string, error) {
 	return code, tx.Commit()
 }
 
-// RecoveryUnsaved reports whether the owner was shown a recovery code and never confirmed saving it.
-func (d *DB) RecoveryUnsaved(ctx context.Context, id int64) (bool, error) {
-	var unsaved bool
-	err := d.db.QueryRowContext(ctx, d.db.SQL("SELECT EXISTS(SELECT 1 FROM account_access WHERE user_id=? AND recovery_unsaved=1)"), id).Scan(&unsaved)
-	return unsaved, err
+// recoveryRevision names a code without revealing it: the start of the hash of a random token.
+const recoveryRevision = "substr(recovery_hash,1,12)"
+
+// RecoveryUnsaved returns the revision of a recovery code the owner was shown and never confirmed saving, or "".
+func (d *DB) RecoveryUnsaved(ctx context.Context, id int64) (string, error) {
+	var revision string
+	err := d.db.QueryRowContext(ctx, d.db.SQL("SELECT "+recoveryRevision+" FROM account_access WHERE user_id=? AND recovery_unsaved=1"), id).Scan(&revision)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return revision, err
 }
 
-// RecoverySaved records that the owner keeps their current code.
-func (d *DB) RecoverySaved(ctx context.Context, id int64) error {
-	_, err := d.db.ExecContext(ctx, d.db.SQL("UPDATE account_access SET recovery_unsaved=0 WHERE user_id=?"), id)
-	return err
+// RecoverySaved records that the owner keeps the code of this revision, unless another one has replaced it.
+func (d *DB) RecoverySaved(ctx context.Context, id int64, revision string) error {
+	return d.recoverySaved(ctx, "user_id=? AND "+recoveryRevision+"=?", id, revision)
 }
 
 // RecoveryCodeSaved is RecoverySaved for whoever holds the code: after a password reset there is no session yet.
-// A code that has been replaced since changes nothing.
 func (d *DB) RecoveryCodeSaved(ctx context.Context, code string) error {
-	_, err := d.db.ExecContext(ctx, d.db.SQL("UPDATE account_access SET recovery_unsaved=0 WHERE recovery_hash=?"), TokenHash(code))
-	return err
+	return d.recoverySaved(ctx, "recovery_hash=?", TokenHash(code))
+}
+
+func (d *DB) recoverySaved(ctx context.Context, where string, args ...any) error {
+	res, err := d.db.ExecContext(ctx, d.db.SQL("UPDATE account_access SET recovery_unsaved=0 WHERE "+where), args...)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n > 0 {
+		return err
+	}
+	return ErrCodeReplaced
 }
 
 // Recover consumes a valid credential and rotates all access before releasing the transaction.
