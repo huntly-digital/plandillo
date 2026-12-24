@@ -23,13 +23,13 @@ import { Wiki } from './Wiki'
 import { closesIssue, useCloseReason } from './CloseReason'
 
 type Group = 'status' | 'priority' | 'area'
-type Sort = 'manual' | 'priority' | 'date'
+type Sort = 'manual' | 'priority' | 'date' | 'activity'
 type Layout = 'board' | 'list'
 type Col = { key: string; name: string; color: string; category?: Category; tasks: Task[]; total: number; matched: number; canAdd: boolean }
 
 const PRIO = { P0: 0, P1: 1, P2: 2 }
 const GROUPS: [Group, string][] = [['status', 'Статус'], ['priority', 'Приоритет'], ['area', 'Область']]
-const SORTS: [Sort, string][] = [['manual', 'вручную'], ['priority', 'приоритет'], ['date', 'дата']]
+const SORTS: [Sort, string][] = [['manual', 'вручную'], ['priority', 'приоритет'], ['date', 'дата'], ['activity', 'активность']]
 const DATE_OPTS: [string, string][] = [['today', 'Сегодня'], ['overdue', 'Просрочено'], ['none', 'Без даты']]
 const DONE_LIMIT = 20
 
@@ -76,6 +76,7 @@ function sorted(ts: Task[], sort: Sort): Task[] {
   const out = [...ts]
   if (sort === 'priority') out.sort((a, b) => PRIO[a.priority] - PRIO[b.priority] || a.position - b.position)
   else if (sort === 'date') out.sort((a, b) => (a.planned_for ?? '9999').localeCompare(b.planned_for ?? '9999') || a.position - b.position)
+  else if (sort === 'activity') out.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.position - b.position)
   else out.sort((a, b) => a.position - b.position)
   return out
 }

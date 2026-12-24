@@ -103,6 +103,10 @@ func (o *op) log(action string, taskID, projectID int64, d diff) error {
 	a := store.Activity{Actor: o.actor, Action: action, DiffJSON: string(b)}
 	if taskID != 0 {
 		a.TaskID = &taskID
+		// Notes and attachments do not write the task row themselves.
+		if err := o.tx.TouchTask(taskID); err != nil {
+			return err
+		}
 	}
 	if projectID != 0 {
 		a.ProjectID = &projectID

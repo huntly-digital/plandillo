@@ -12,8 +12,8 @@ Every tool below works the same over MCP and through `plandillo-cli` (see **Use 
 | Tool | Arguments | Result and use |
 |---|---|---|
 | `list_projects` | `{}`, optionally `include_archived` | Key, slug, name, `repo` (Git remote, when set), task counts by status and `statuses` in board order (`key`, `name`, `category`; `hidden` when off the board). Resolve the user's project before writing. |
-| `get_today` | `{}` for today or `date` as YYYY-MM-DD | Server-local `date`, planned tasks grouped in `projects`, and earlier open tasks in `overdue`. |
-| `get_board` | Optional `project`, `status`, `area`, `planned_for`, `include_done` | Tasks grouped by status key. Done-category tasks are hidden by default. An explicit status selects that column. Fetch details to see checklists. |
+| `get_today` | `{}` for today or `date` as YYYY-MM-DD | Server-local `date`, planned tasks grouped in `projects`, and earlier open tasks in `overdue`. Each task has `updated`, as in `get_board`. |
+| `get_board` | Optional `project`, `status`, `area`, `planned_for`, `include_done` | Tasks grouped by status key. Done-category tasks are hidden by default. An explicit status selects that column. `updated` is the day of the last activity: any edit, move, note or attachment. A backlog task with a recent day may already be in work. Fetch details to see checklists. |
 | `search` | `q`, optional `limit` (default 20) | Prefix search of task titles and descriptions across projects, or lookup by ID; digits alone (`7`) list tasks with that number, then numbers starting with it, in every project. Match by project and status before reusing a result. For wiki titles use `list_pages`. |
 | `get_task` | `id`, e.g. `TRK-07` | Latest description, custom fields, subtasks, notes, document headers, attached images (`id`, `type`, `bytes`) and up to 20 recent history entries. |
 | `list_pages` | `project` | Wiki headers including title and numeric ID. |

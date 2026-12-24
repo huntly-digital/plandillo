@@ -827,6 +827,53 @@ func (s *Service) Export(ctx context.Context, projectID int64) (e Export, err er
 	return
 }
 
+// Work recorded only in notes and attachments must still show as activity on the card.
+func TestHistoryEntriesUpdateTaskActivity(t *testing.T) {
+	s := newSvc(t)
+	mustProject(t, s, "qa")
+	ts := mustTasks(t, s, ActorClaude, NewTask{Project: "qa", Title: "worked on", Area: "issue"}, NewTask{Project: "qa", Title: "quiet"})
+	task, quiet := ts[0], ts[1]
+	updated := func(code string) string {
+		t.Helper()
+		d, err := s.GetTask(ctx, code, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.UpdatedAt
+	}
+	last, still := updated(task.Code), updated(quiet.Code)
+	for _, step := range []struct {
+		name string
+		run  func() error
+	}{
+		{"note", func() error { _, err := s.AddNote(ctx, ActorClaude, task.Code, "progress"); return err }},
+		{"image", func() error {
+			_, err := s.AddTaskImage(ctx, ActorDenis, task.Code, testPNG(t))
+			return err
+		}},
+		{"document", func() error {
+			_, err := s.PublishHTML(ctx, ActorClaude, PublishHTMLInput{Task: task.Code, Title: "Report", HTML: "<p>ok</p>"})
+			return err
+		}},
+		{"snooze", func() error {
+			return s.TriageIssue(ctx, task.Code, TriageInput{Action: "snooze", Until: "2999-01-01"})
+		}},
+	} {
+		time.Sleep(2 * time.Millisecond) // timestamps have millisecond precision
+		if err := step.run(); err != nil {
+			t.Fatal(step.name, err)
+		}
+		now := updated(task.Code)
+		if now <= last {
+			t.Errorf("%s: updated_at stayed %s", step.name, now)
+		}
+		last = now
+	}
+	if now := updated(quiet.Code); now != still {
+		t.Errorf("untouched task: updated_at %s, was %s", now, still)
+	}
+}
+
 func TestIdentifierAllocationReturnsAfterCanceledTransaction(t *testing.T) {
 	s := newSvc(t)
 	var finished *store.Tx

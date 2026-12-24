@@ -461,6 +461,7 @@ export const MESSAGES: Record<string, [en: string, uk: string]> = {
   'вручную': ['manual', 'вручну'],
   'приоритет': ['priority', 'пріоритет'],
   'дата': ['date', 'дата'],
+  'активность': ['activity', 'активність'],
   'Без области': ['No area', 'Без області'],
   'Есть описание': ['Has a description', 'Є опис'],
   'Добавить задачу в «{name}»': ['Add a task to “{name}”', 'Додати завдання до «{name}»'],
