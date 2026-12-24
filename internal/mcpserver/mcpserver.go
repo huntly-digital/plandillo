@@ -300,6 +300,7 @@ type ctask struct {
 	Area           string `json:"area,omitempty"`
 	PlannedFor     string `json:"planned_for,omitempty"`
 	Parent         string `json:"parent,omitempty"`
+	Updated        string `json:"updated,omitempty"` // day of the last activity, in lists
 	HasDescription bool   `json:"has_description,omitempty"`
 }
 
@@ -320,6 +321,9 @@ func (t *tools) short(ts string) string {
 	}
 	return tm.In(t.loc).Format("2006-01-02 15:04")
 }
+
+// day is short without the time: lists carry one per task, and the day shows whether a card has gone quiet.
+func (t *tools) day(ts string) string { return strings.Split(t.short(ts), " ")[0] }
 
 // ---- tools ----
 
@@ -447,7 +451,7 @@ func (t *tools) getBoard(ctx context.Context, in boardIn) (any, error) {
 	board := map[string][]ctask{}
 	for _, x := range ts {
 		c := compact(x)
-		c.Status = ""
+		c.Status, c.Updated = "", t.day(x.UpdatedAt)
 		if f.ProjectID == 0 {
 			c.Project = x.ProjectSlug
 		}
@@ -481,13 +485,13 @@ func (t *tools) getToday(ctx context.Context, in todayIn) (any, error) {
 			groups = append(groups, group{Project: x.ProjectSlug})
 		}
 		c := compact(x)
-		c.PlannedFor = ""
+		c.PlannedFor, c.Updated = "", t.day(x.UpdatedAt)
 		groups[i].Tasks = append(groups[i].Tasks, c)
 	}
 	overdue := []ctask{}
 	for _, x := range r.Overdue {
 		c := compact(x)
-		c.Project = x.ProjectSlug
+		c.Project, c.Updated = x.ProjectSlug, t.day(x.UpdatedAt)
 		overdue = append(overdue, c)
 	}
 	return map[string]any{"date": r.Date, "projects": groups, "overdue": overdue}, nil

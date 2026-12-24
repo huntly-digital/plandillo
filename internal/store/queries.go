@@ -386,10 +386,10 @@ func (t *Tx) ListTasks(f TaskFilter) ([]Task, error) {
 	cols := taskCols
 	scan := scanTask
 	if f.Compact {
-		cols = `t.id,t.project_id,p.slug,p.key || '-' || printf('%02d', t.number), t.title,s.key,t.priority,t.area,t.planned_for,octet_length(t.description_md) > 0,
+		cols = `t.id,t.project_id,p.slug,p.key || '-' || printf('%02d', t.number), t.title,s.key,t.priority,t.area,t.planned_for,t.updated_at,octet_length(t.description_md) > 0,
         coalesce((SELECT p.key || '-' || printf('%02d', pt.number) FROM tasks pt WHERE pt.workspace_id=:workspace AND pt.id=t.parent_id),'')`
 		scan = func(r scanner) (x Task, err error) {
-			err = r.Scan(&x.ID, &x.ProjectID, &x.ProjectSlug, &x.Code, &x.Title, &x.Status, &x.Priority, &x.Area, &x.PlannedFor, &x.HasDescription, &x.ParentCode)
+			err = r.Scan(&x.ID, &x.ProjectID, &x.ProjectSlug, &x.Code, &x.Title, &x.Status, &x.Priority, &x.Area, &x.PlannedFor, &x.UpdatedAt, &x.HasDescription, &x.ParentCode)
 			x.readBytes = len(x.Title) + len(x.Area) + len(x.Status) + len(x.ProjectSlug) + len(x.ParentCode) + len(x.Code)
 			return
 		}
@@ -460,6 +460,12 @@ func (t *Tx) UpdateTask(x Task) error {
 		updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE workspace_id=:workspace AND id = ?`,
 		x.ProjectID, x.Number, x.ParentID, x.Title, x.DescriptionMD, x.StatusID, x.Priority, x.Area,
 		x.PlannedFor, x.Position, customJSON(x.Custom), x.DoneAt, x.DeletedAt, x.ID)
+	return err
+}
+
+// TouchTask marks the task as active now; every history entry about a task does this.
+func (t *Tx) TouchTask(id int64) error {
+	_, err := t.tx.Exec(`UPDATE tasks SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE workspace_id=:workspace AND id = ?`, id)
 	return err
 }
 

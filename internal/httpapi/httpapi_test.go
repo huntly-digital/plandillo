@@ -267,6 +267,10 @@ func TestMCPToolsPolicyAndCallLog(t *testing.T) {
 	if strings.Contains(out, "description_md") || strings.Contains(out, "created_at") {
 		t.Fatalf("get_today is not compact: %s", out)
 	}
+	day := `"updated":"` + e.svc.Today() + `"`
+	if strings.Count(out, day) != 2 {
+		t.Fatalf("get_today has no day of the last activity: %s", out)
+	}
 	ts, _ := e.svc.ListTasks(ctx, store.TaskFilter{})
 	if ts[0].CreatedBy != "codex" {
 		t.Fatalf("MCP task created_by = %s", ts[0].CreatedBy)
@@ -326,6 +330,9 @@ func TestMCPToolsPolicyAndCallLog(t *testing.T) {
 		if c.Tool != w.tool || c.Status != w.status || code != w.code {
 			t.Errorf("log[%d] = %s/%s/%s, want %s/%s/%s", i, c.Tool, c.Status, code, w.tool, w.status, w.code)
 		}
+	}
+	if board, _ := call("get_board", map[string]any{"project": "TRK"}); strings.Count(board, day) != 2 {
+		t.Fatalf("get_board has no day of the last activity: %s", board)
 	}
 }
 

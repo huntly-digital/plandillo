@@ -425,7 +425,7 @@ function FieldsSection({ project, run }: { project: Project; run: Run }) {
 
 const DATE_NAMES: Record<string, string> = { today: 'сегодня', overdue: 'просрочено', none: 'без даты' }
 const GROUP_NAMES: Record<string, string> = { status: 'статус', priority: 'приоритет', area: 'область' }
-const SORT_NAMES: Record<string, string> = { manual: 'вручную', priority: 'приоритет', date: 'дата' }
+const SORT_NAMES: Record<string, string> = { manual: 'вручную', priority: 'приоритет', date: 'дата', activity: 'активность' }
 
 function describeView(v: View, who: (actor: string) => string): string {
   const f = v.filter ?? {}
