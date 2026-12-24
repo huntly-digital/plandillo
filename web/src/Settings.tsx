@@ -10,7 +10,7 @@ import { Icon, PROJECT_COLORS, ProjectTile } from './icons'
 import { ProjectIconPicker } from './ProjectIconPicker'
 import { tr } from './i18n'
 import { Link, navigate, scrollToSection } from './router'
-import { ConfirmButton, Dialog, EmptyState, ErrorState, Menu, Skeleton, Toggle, MENUITEM } from './ui'
+import { ConfirmButton, Dialog, EmptyState, ErrorState, ExportLink, Menu, Skeleton, Toggle, MENUITEM } from './ui'
 
 const CATEGORIES: [Status['category'], string][] = [['todo', 'К работе'], ['doing', 'В работе'], ['done', 'Готово']]
 const STATUS_COLORS = ['bk', 'td', 'dg', 'dn', '#8B6CFF', '#E56B9B', '#2EB5A3', '#C0265F']
@@ -474,10 +474,13 @@ function ViewsSection({ project, run }: { project: Project; run: Run }) {
 
 function DataSection({ project, run }: { project: Project; run: Run }) {
   const archived = !!project.archived_at
+  const statuses = useQuery({ queryKey: ['statuses', project.id], queryFn: () => api.statuses(project.id) }).data ?? []
   return (
     <Panel id="data" title={tr('Данные и архив')} hint={tr('Удалённый проект уходит в корзину вместе с задачами. Вернуть его можно оттуда.')} flush>
-      <div className="flex flex-wrap gap-2.5 px-5 pt-1.5 pb-5">
-        <a className={BTN} href={workspaceApi(`/api/projects/${project.id}/export`)} download><Icon name="doc" size={15} />{tr('Экспорт проекта в JSON')}</a>
+      <div className="px-5 pt-1.5">
+        <ExportLink path={workspaceApi(`/api/projects/${project.id}/export`)} statuses={statuses} className={BTN}><Icon name="doc" size={15} />{tr('Экспорт проекта в JSON')}</ExportLink>
+      </div>
+      <div className="flex flex-wrap gap-2.5 px-5 pt-2.5 pb-5">
         <button type="button" className={BTN} onClick={() => run(() => api.archiveProject(project.id, !archived)).then((ok) => ok && !archived && navigate('/'))}>
           <Icon name="stack" size={15} />{archived ? tr('Вернуть из архива') : tr('Архивировать')}
         </button>
