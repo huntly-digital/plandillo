@@ -169,7 +169,7 @@ and every profile has its own isolated storage and MCP token. SQLite is the defa
    another site under the same parent domain cannot set or replace it. Over plain HTTP it is `plandillo_session`
    without `Secure`, so logging in without a proxy is not safe. Sessions from before the prefix keep working and move to
    the new name on the next request; a request carrying two values for the session cookie counts as not logged in.
-3. For SQLite, create the private `./data` directory and export the numeric `PLANDILLO_UID` and `PLANDILLO_GID` of its non-root owner as described under [Code Mode worker](#code-mode-worker). For SQLite with Code Mode, run `docker compose -f compose.selfhost.yml up -d --build` with a fresh private data directory mounted at `./data`. The PostgreSQL Compose file also includes the worker. Existing selfhost installations using a standalone binary or container must connect the isolated worker to use Code Mode after upgrading. Ordinary MCP runs in the main server.
+3. For SQLite, create the private `./data` directory and export the numeric `PLANDILLO_UID` and `PLANDILLO_GID` of its non-root owner as described under [Code Mode worker](#code-mode-worker). For SQLite with Code Mode, start `compose.selfhost.yml` from the [published image or from source](#compose-published-image-or-source) with a fresh private data directory mounted at `./data`. The PostgreSQL Compose file also includes the worker. Existing selfhost installations using a standalone binary or container must connect the isolated worker to use Code Mode after upgrading. Ordinary MCP runs in the main server.
 4. Open the site and create the first account: it becomes the administrator. Do this right after the first start, since until then anyone who reaches the server can claim it.
 5. Save the one-time recovery code. In **Settings → Registration**, choose **Invitation only** (the default on installation and upgrade), **Open** or **Closed**. Open signup uses `/register` and requires an available worker when enabling it. It is meant for a group you trust: signup is rate-limited per address, but the places are shared, so one person can take the free ones with several accounts. For a limited pilot, keep **Invitation only**. Closing signup pauses unused invitations until reopening or their original expiry. Existing owners can continue signing in. The pilot supports 50 accounts including the administrator and blocked accounts. The [historical pilot report](selfhost-security.md) describes the previous storage layout.
 6. Administrators manage signup, invitations and account suspension. Blocking ends sessions and active requests. Unblocking requires a new login and a new MCP token. Owners manage their own data and can delete their own account after confirming their password. The last administrator must remain active. The operator of the host or database has physical access to stored data.
@@ -253,6 +253,8 @@ chmod 600 .env
 docker compose -f compose.postgres.yml up -d --build --remove-orphans
 ```
 
+To run the published Plandillo image, add `-f compose.image.yml` after `-f compose.postgres.yml`; the bundled PostgreSQL image is still built from the checkout.
+
 [`compose.postgres.yml`](../compose.postgres.yml) builds the current source and starts PostgreSQL 18.7 with a persistent
 volume; PostgreSQL has no published host port. Plandillo binds to `127.0.0.1:7777`; use the same HTTPS reverse-proxy and
 allowed-host setup described above for remote access. `sslmode=disable` in this example applies only to the private
@@ -301,6 +303,23 @@ Operational details:
 - The database self-check verifies connectivity and reports storage size. It does not perform a full
   PostgreSQL integrity check or verify external backups. Full-text search uses PostgreSQL's `simple` dictionary with
   prefix matching for Russian, Ukrainian and English; ranking/snippets can differ from SQLite FTS5.
+
+## Compose: published image or source
+
+The Compose files build Plandillo from the source checkout. [`compose.image.yml`](../compose.image.yml) switches both services, the server and the Code Mode worker, to the published `ghcr.io/huntly-digital/plandillo:latest` image for Intel/AMD and ARM64. It needs Docker Compose 2.24.4 or newer.
+
+**Published image.** Put `compose.selfhost.yml` and `compose.image.yml` in one directory; no checkout is needed. For a new installation, create the data directory before the first start, so that Docker does not create it as root, and save its owner and both file names in `.env`. Every `docker compose` command in that directory then uses them:
+
+```sh
+mkdir -p -m 700 data
+printf 'COMPOSE_FILE=compose.selfhost.yml:compose.image.yml\nPLANDILLO_UID=%s\nPLANDILLO_GID=%s\n' "$(id -u)" "$(id -g)" >> .env
+```
+
+Run this as the non-root user that will own the data. Set `PLANDILLO_ALLOWED_HOSTS` in the same file to your domain.
+
+Start with `docker compose up -d`. Update with `docker compose pull && docker compose up -d`. To stay on one release, replace `:latest` in both places with its version, such as `:1.0.6`. Without `COMPOSE_FILE`, pass the files in this order: `docker compose -f compose.selfhost.yml -f compose.image.yml up -d`. The same override works after `compose.local.yml`, which also needs `compose.selfhost.yml` beside it.
+
+**Source.** From a checkout, run `docker compose -f compose.selfhost.yml up -d --build`. To move this installation to the published image, keep the same directory with its `data` and `.env` and add the `COMPOSE_FILE` line. A build from `main` can be ahead of the latest release: wait for a release at least as new, and do not start an older release on a database that a newer build has migrated.
 
 ## Code Mode worker
 

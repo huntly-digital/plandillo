@@ -13,6 +13,22 @@ For a local board, authorize using a loopback address on the machine running Pla
   <img src="images/mcp-dark.png" alt="Integrations showing the server address, masked token and access mode" width="820">
 </p>
 
+## Connecting remotely
+
+When the client runs on another machine (over SSH, on a server) and you approve in a browser elsewhere, such as on your phone, the last step fails: after you approve, the browser is sent to `localhost` or `127.0.0.1`, which is now the phone and not the machine where the client is waiting. The page does not load, but its address holds the answer. Carry it over by hand:
+
+1. Start the sign-in without a browser, in an interactive terminal (`ssh -t` if you pass the command to `ssh`):
+   - Claude Code: `claude mcp login plandillo --no-browser`
+   - Codex: `codex mcp login plandillo --no-browser`
+   - `plandillo-cli login https://plans.example.com`, which prints the address as well
+2. Open the printed address on your phone or laptop, sign in to Plandillo and approve.
+3. When the browser cannot open the `localhost` or `127.0.0.1` page, copy the **whole** address from the address bar, including everything after `?`.
+4. In Claude Code and Codex, paste it at the prompt. `plandillo-cli` has no prompt: while it waits, open a second shell on the same machine and run `curl '<address>'`, with the quotes. With `--code` it asks twice, so repeat the steps for the second address.
+
+The address contains a one-time code that expires in five minutes. Send it only to your own machine, and start again if it expired.
+
+The board must be open to that browser at the same address the client uses, so this works with a hosted HTTPS board. A local board on `localhost:7777` accepts approval only from the machine it runs on; forward its port with `ssh -L 7777:127.0.0.1:7777 user@machine` and approve in a browser on the computer where you ran `ssh`. To skip the browser, use the workspace token as described above, or [`plandillo-cli login --with-token`](cli.md#sign-in).
+
 ## Try a shared task
 
 Open a project in the web UI and connect a client using **Integrations**. Try these requests with your connected agent. For the last two, enable write access in **Integrations**.
