@@ -111,21 +111,25 @@ docker run -d --name plandillo --user "$(id -u):$(id -g)" --pull=always \
 
 Open <http://localhost:7777>, enter your name and create your first project. The board is stored in SQLite under `./data`, with a daily backup in `./data/backups`. The interface is available in English, Russian and Ukrainian. Then [connect your agent](#connecting-agents-mcp).
 
-The [installation guide](docs/hosting.md#quick-start) covers updates, native binaries for Linux, macOS and Windows, and Code Mode, which needs `compose.local.yml` from a source checkout.
+The [installation guide](docs/hosting.md#quick-start) covers updates, native binaries for Linux, macOS and Windows, and Code Mode, which needs `compose.local.yml`.
 
 ### Self-hosted install
 
 For a team on a server. Everyone signs in with a username and password and gets private workspaces with their own MCP tokens. You need a server with Docker, a domain for Plandillo alone and an HTTPS reverse proxy such as Caddy or nginx.
 
 ```sh
-git clone https://github.com/huntly-digital/plandillo.git && cd plandillo
+mkdir plandillo && cd plandillo
+curl -fsSLO https://raw.githubusercontent.com/huntly-digital/plandillo/main/compose.selfhost.yml
+curl -fsSLO https://raw.githubusercontent.com/huntly-digital/plandillo/main/compose.image.yml
 mkdir -p -m 700 data
 umask 077
-printf 'PLANDILLO_UID=%s\nPLANDILLO_GID=%s\nPLANDILLO_ALLOWED_HOSTS=planner.example.com\n' "$(id -u)" "$(id -g)" > .env
-docker compose -f compose.selfhost.yml up -d --build
+printf 'COMPOSE_FILE=compose.selfhost.yml:compose.image.yml\nPLANDILLO_UID=%s\nPLANDILLO_GID=%s\nPLANDILLO_ALLOWED_HOSTS=planner.example.com\n' "$(id -u)" "$(id -g)" > .env
+docker compose up -d
 ```
 
-1. Replace `planner.example.com` with your domain. The Compose file runs selfhost mode with SQLite and an isolated Code Mode worker, on `127.0.0.1:7777` only.
+This runs the published image (Intel/AMD and ARM64, including a Raspberry Pi with a 64-bit system) and needs Docker Compose 2.24.4 or newer. To build from source instead, see [Compose: published image or source](docs/hosting.md#compose-published-image-or-source).
+
+1. Replace `planner.example.com` with your domain. The Compose files run selfhost mode with SQLite and an isolated Code Mode worker, on `127.0.0.1:7777` only.
 2. Point the HTTPS proxy at `127.0.0.1:7777` and add its address to `PLANDILLO_TRUSTED_PROXIES` in `.env`. Do not open port 7777 to the internet: without HTTPS, passwords and session cookies travel in clear text.
 3. Open your domain and create the first account **right away**. It becomes the administrator, and until then anyone who reaches the server can claim it. Save the one-time recovery code: there is no email reset.
 4. Invite people in **Settings → Registration** (invitation only is the default). Then each person [connects their agent](#connecting-agents-mcp) to their own workspace.

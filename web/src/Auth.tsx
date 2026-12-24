@@ -2,7 +2,8 @@
 // shows setup, login or invite screens. In local mode, or with a session, it renders the app untouched.
 import { type ChangeEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, api, errText, errorKind, useMe } from './api'
+import { ApiError, type Me, api, errText, errorKind, useMe } from './api'
+import { useOnline } from './connection'
 import { Icon } from './icons'
 import { PasskeyLogin } from './Passkeys'
 import { PlandilloLogo } from './PlandilloLogo'
@@ -158,9 +159,9 @@ function Field({ f, value, first, invalid, onChange }: { f: FieldDef; value: str
 }
 
 // One layout for every form: heading, optional block above the fields, the server's error, the fields and a full-width submit.
-function AuthForm({ title, text, head, top, fields, submit, onSubmit, footer, wrongPassword }: {
+function AuthForm({ title, text, head, top, fields, submit, onSubmit, footer, wrongPassword, busy }: {
   title: string; text: string; head?: ReactNode; top?: ReactNode; fields: FieldDef[]; submit: string
-  onSubmit: (v: Record<string, string>) => Promise<unknown>; footer?: ReactNode; wrongPassword?: boolean
+  onSubmit: (v: Record<string, string>) => Promise<unknown>; footer?: ReactNode; wrongPassword?: boolean; busy?: boolean
 }) {
   const qc = useQueryClient()
   const [values, setValues] = useState<Record<string, string>>({})
@@ -176,7 +177,7 @@ function AuthForm({ title, text, head, top, fields, submit, onSubmit, footer, wr
     <AuthShell>
       <Heading head={head} title={title} text={text} />
       {top}
-      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (!send.isPending) send.mutate() }}>
+      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (!send.isPending && !busy) send.mutate() }}>
         {message && (
           <div role="alert" className="flex items-start gap-2.5 rounded-md bg-rds px-3 py-2.5 text-[13px] text-rd">
             <span className="mt-px shrink-0"><Icon name="alert" size={16} sw={2} /></span>
@@ -187,7 +188,7 @@ function AuthForm({ title, text, head, top, fields, submit, onSubmit, footer, wr
           <Field key={f.key} f={f} first={i === 0} value={values[f.key] ?? ''} invalid={badPassword && !!f.password}
             onChange={(v) => setValues({ ...values, [f.key]: v })} />
         ))}
-        <button type="submit" className={bigPri + ' mt-1'} disabled={send.isPending}>{submit}</button>
+        <button type="submit" className={bigPri + ' mt-1'} disabled={send.isPending || busy}>{submit}</button>
       </form>
       {footer}
     </AuthShell>
@@ -258,7 +259,9 @@ function Guest({ path, saved }: { path: string; saved: Saved }) {
   return <Login open={policy.data?.mode === 'open'} passkeys={policy.data?.passkeys === true} />
 }
 
-function SaveCode({ code, onDone }: { code: string; onDone: () => void }) {
+function SaveCode({ code, onDone, onReplaced }: { code: string; onDone: () => void; onReplaced: () => void }) {
+  const confirm = useMutation({ gcTime: 0, mutationFn: () => api.recoverySaved({ code }), onSuccess: onDone })
+  const replaced = confirm.error instanceof ApiError && confirm.error.code === 'code_replaced' // in another tab
   const field = useRef<HTMLTextAreaElement>(null)
   const [copied, setCopied] = useState<'done' | 'manual' | null>(null)
   const download = () => {
@@ -283,15 +286,36 @@ function SaveCode({ code, onDone }: { code: string; onDone: () => void }) {
         </div>
         {copied === 'manual' && <span className="text-xs text-t2" role="status">{tr('Выделено — нажмите Ctrl+C')}</span>}
       </div>
-      <button type="button" className={bigPri} onClick={onDone}>{tr('Код сохранён, продолжить')}</button>
+      {confirm.isError && <p className="text-[13px] text-rd" role="alert">{errText(confirm.error)}</p>}
+      <button type="button" className={bigPri} disabled={confirm.isPending} onClick={() => replaced ? onReplaced() : confirm.mutate()}>{replaced ? tr('Продолжить') : tr('Код сохранён, продолжить')}</button>
     </AuthShell>
+  )
+}
+
+// The page that showed the code was reloaded (iOS does that to a background tab) before the owner confirmed saving it.
+function UnsavedCode({ revision, onIssued, onDone, onReplaced }: { revision: string; onIssued: (code: string) => void; onDone: () => void; onReplaced: () => void }) {
+  const confirm = useMutation({ mutationFn: () => api.recoverySaved({ revision }), onSuccess: onDone, onError: onReplaced })
+  // One at a time: a late confirmation of the old code would close the page that shows the new one.
+  const issue = useMutation({ gcTime: 0, mutationFn: api.issueRecovery })
+  return (
+    <AuthForm head={<Tile icon="shield" />} title={tr('Вы не сохранили резервный код')} submit={tr('Выпустить новый код')}
+      text={tr('Страница закрылась раньше, чем вы подтвердили, что код сохранён. Выпустите новый: предыдущий перестанет действовать.')}
+      fields={[{ key: 'password', label: 'Текущий пароль', password: true, autoComplete: 'current-password' }]}
+      onSubmit={(v) => issue.mutateAsync(v.password).then((r) => onIssued(r.recovery_code))} busy={confirm.isPending}
+      footer={<>
+        <button type="button" className="self-start text-[13px] text-t2 hover:text-tx" disabled={confirm.isPending || issue.isPending} onClick={() => confirm.mutate()}>{tr('Код уже сохранён, продолжить')}</button>
+        {confirm.isError && <p className="text-[13px] text-rd" role="alert">{errText(confirm.error)}</p>}
+      </>} />
   )
 }
 
 export function Gate({ children }: { children: ReactNode }) {
   const me = useMe()
   const [returnPath] = useState(() => location.pathname === '/oauth/authorize' ? location.pathname + location.search : '/')
+  const qc = useQueryClient()
   const [issued, setIssued] = useState<IssuedCode | null>(null)
+  const [entered, setEntered] = useState(false)
+  const online = useOnline()
   const { path } = useRoute()
   useLang() // re-render the login screens when the language changes (App does the same for the app)
 
@@ -318,15 +342,29 @@ export function Gate({ children }: { children: ReactNode }) {
     if (leaving) navigate(returnPath, true)
   }, [leaving, returnPath])
 
+  // Asked only before the app opens: a code issued in the settings must not close the page that shows it when /me
+  // answers. Offline neither answer can be sent.
+  const unsaved = inApp && !entered && online && me.data?.recovery_unsaved
+  useEffect(() => {
+    if (inApp && !leaving && !issued && !unsaved) setEntered(true)
+  }, [inApp, leaving, issued, unsaved])
+  const codeReplaced = () => { void refetch().then(() => setIssued(null)) }
+  const codeSaved = async () => {
+    await qc.cancelQueries({ queryKey: ['me'] }) // an answer from before the confirmation would bring the reminder back
+    qc.setQueryData<Me>(['me'], (v) => v && { ...v, recovery_unsaved: undefined })
+    setIssued(null)
+  }
+
   const wrap = (el: ReactNode) => <div className="min-h-screen bg-bg text-tx">{el}</div>
   const saved: Saved = ({ recovery_code, id }) => { setIssued({ recovery_code, id }); navigate(returnPath, true) }
   // Registration signs in the new owner, while recovery issues a code on the guest screen.
-  if (issued && (issued.id === undefined ? loggedOut : me.data?.user?.id === issued.id)) return wrap(<SaveCode code={issued.recovery_code} onDone={() => setIssued(null)} />)
+  if (issued && (issued.id === undefined ? loggedOut : me.data?.user?.id === issued.id)) return wrap(<SaveCode code={issued.recovery_code} onDone={codeSaved} onReplaced={codeReplaced} />)
   if (me.isPending) return <div className="min-h-screen bg-bg" /> // no flash of the app
   if (loggedOut) {
     return wrap(<Guest key={path} path={path} saved={saved} />)
   }
   if (leaving) return null
+  if (unsaved) return wrap(<UnsavedCode revision={unsaved} onReplaced={codeReplaced} onIssued={(recovery_code) => setIssued({ id: me.data?.user?.id, recovery_code })} onDone={codeSaved} />)
   if (inApp) return <>{children}</>
   if (me.data?.setup) return wrap(<Setup saved={saved} />)
   return <ErrorPage full kind={me.error ? undefined : 'offline'} error={me.error}

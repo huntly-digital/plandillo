@@ -2,7 +2,38 @@ package store
 
 import (
 	"errors"
+	"strings"
 )
+
+// ExportFilter narrows the exported tasks; their notes and history follow them. The zero value exports everything.
+type ExportFilter struct {
+	Date     string   // "created" or "done": the day From and To compare
+	From, To string   // inclusive YYYY-MM-DD; shortcut: UTC days, not the viewer's time zone
+	Statuses []string // status keys
+}
+
+// taskIDs is an SQL condition on a task id column, or "" when the filter keeps every task.
+func (f ExportFilter) taskIDs(col string) (string, []any) {
+	var cond []string
+	var args []any
+	day := map[string]string{"created": "t.created_at", "done": "t.done_at"}[f.Date]
+	if f.From != "" {
+		cond, args = append(cond, "substr("+day+",1,10) >= ?"), append(args, f.From)
+	}
+	if f.To != "" {
+		cond, args = append(cond, "substr("+day+",1,10) <= ?"), append(args, f.To)
+	}
+	if len(f.Statuses) > 0 {
+		cond = append(cond, "s.key IN (?"+strings.Repeat(",?", len(f.Statuses)-1)+")")
+		for _, k := range f.Statuses {
+			args = append(args, k)
+		}
+	}
+	if len(cond) == 0 {
+		return "", nil
+	}
+	return " AND " + col + " IN (SELECT t.id FROM tasks t JOIN statuses s ON s.id=t.status_id WHERE t.workspace_id=:workspace AND " + strings.Join(cond, " AND ") + ")", args
+}
 
 type scanner = interface{ Scan(...any) error }
 
@@ -92,7 +123,7 @@ func (t *Tx) exportProjects(id int64, emit func(any) error) error {
 }
 
 // ExportRows writes one record at a time. Scope filters apply in SQL before bodies or history leave the database.
-func (t *Tx) ExportRows(section string, id int64, emit func(any) error) error {
+func (t *Tx) ExportRows(section string, id int64, f ExportFilter, emit func(any) error) error {
 	scope := func(col string) (string, []any) {
 		if id == 0 {
 			return "1=1", nil
@@ -117,10 +148,12 @@ func (t *Tx) ExportRows(section string, id int64, emit func(any) error) error {
 		return streamRows(t, "SELECT "+viewCols+" FROM saved_views WHERE workspace_id=:workspace AND (project_id IS NULL OR "+where+") ORDER BY position,id", args, scanView, emit)
 	case "tasks":
 		where, args := scope("t.project_id")
-		return streamRows(t, "SELECT "+taskCols+taskFrom+" WHERE "+where+" ORDER BY t.id", args, scanTask, emit)
+		only, more := f.taskIDs("t.id")
+		return streamRows(t, "SELECT "+taskCols+taskFrom+" WHERE "+where+only+" ORDER BY t.id", append(args, more...), scanTask, emit)
 	case "notes":
 		where, args := scope("t.project_id")
-		return streamRows(t, "SELECT n.id,n.task_id,n.author,n.body_md,n.created_at FROM notes n JOIN tasks t ON t.id=n.task_id WHERE n.workspace_id=:workspace AND "+where+" ORDER BY n.id", args, scanNote, emit)
+		only, more := f.taskIDs("n.task_id")
+		return streamRows(t, "SELECT n.id,n.task_id,n.author,n.body_md,n.created_at FROM notes n JOIN tasks t ON t.id=n.task_id WHERE n.workspace_id=:workspace AND "+where+only+" ORDER BY n.id", append(args, more...), scanNote, emit)
 	case "activity":
 		where, args := scope("a.project_id")
 		if id != 0 {
@@ -132,7 +165,9 @@ func (t *Tx) ExportRows(section string, id int64, emit func(any) error) error {
 				where += " AND json_type(a.diff_json,'$.project_id') IS NULL"
 			}
 		}
-		return streamRows(t, activitySelect+" WHERE a.workspace_id=:workspace AND "+where+" ORDER BY a.id DESC", args, scanActivity, emit)
+		// Project-level history has no task, so a filtered export leaves it out.
+		only, more := f.taskIDs("a.task_id")
+		return streamRows(t, activitySelect+" WHERE a.workspace_id=:workspace AND "+where+only+" ORDER BY a.id DESC", append(args, more...), scanActivity, emit)
 	case "html_documents":
 		where, args := scope("p.id")
 		return streamRows(t, "SELECT "+documentCols+t.revisionContent()+documentFrom+documentOwner+" WHERE "+where+" ORDER BY d.id,r.version", args, scanDocument, emit)

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -820,8 +821,12 @@ type Export struct {
 
 // Decode the same streamed export used by the HTTP download.
 func (s *Service) Export(ctx context.Context, projectID int64) (e Export, err error) {
+	return s.FilteredExport(ctx, projectID, store.ExportFilter{})
+}
+
+func (s *Service) FilteredExport(ctx context.Context, projectID int64, f store.ExportFilter) (e Export, err error) {
 	var b bytes.Buffer
-	if err = s.WriteExport(ctx, projectID, &b, func(string) {}); err == nil {
+	if err = s.WriteExport(ctx, projectID, f, &b, func(string) {}); err == nil {
 		err = json.Unmarshal(b.Bytes(), &e)
 	}
 	return
@@ -871,6 +876,70 @@ func TestHistoryEntriesUpdateTaskActivity(t *testing.T) {
 	}
 	if now := updated(quiet.Code); now != still {
 		t.Errorf("untouched task: updated_at %s, was %s", now, still)
+	}
+}
+
+func TestExportFilterByDateAndStatus(t *testing.T) {
+	s := newSvc(t)
+	p := mustProject(t, s, "qa")
+	ts := mustTasks(t, s, ActorClaude, NewTask{Project: "qa", Title: "open"}, NewTask{Project: "qa", Title: "shipped"})
+	open, shipped := ts[0], ts[1]
+	if _, err := s.MoveTasks(ctx, ActorClaude, []string{shipped.Code}, BulkMove{Status: ptr("done")}); err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range ts {
+		if _, err := s.AddNote(ctx, ActorClaude, task.Code, "note"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	today := time.Now().UTC().Format(time.DateOnly)
+	yesterday := time.Now().UTC().AddDate(0, 0, -1).Format(time.DateOnly)
+	for name, c := range map[string]struct {
+		f    store.ExportFilter
+		want []int64
+	}{
+		"status":          {store.ExportFilter{Statuses: []string{"done"}}, []int64{shipped.ID}},
+		"done today":      {store.ExportFilter{Date: "done", From: today, To: today}, []int64{shipped.ID}},
+		"created today":   {store.ExportFilter{Date: "created", From: today}, []int64{open.ID, shipped.ID}},
+		"created earlier": {store.ExportFilter{Date: "created", To: yesterday}, nil},
+		"both":            {store.ExportFilter{Date: "created", From: today, Statuses: []string{"backlog", "todo"}}, []int64{open.ID}},
+	} {
+		e, err := s.FilteredExport(ctx, p.ID, c.f)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		var got []int64
+		for _, task := range e.Tasks {
+			got = append(got, task.ID)
+		}
+		if fmt.Sprint(got) != fmt.Sprint(c.want) {
+			t.Fatalf("%s: tasks %v, want %v", name, got, c.want)
+		}
+		if len(e.Notes) != len(c.want) || len(e.Projects) != 1 || len(e.Statuses) == 0 {
+			t.Fatalf("%s: %d notes, %d projects, %d statuses", name, len(e.Notes), len(e.Projects), len(e.Statuses))
+		}
+		for _, n := range e.Notes {
+			if !slices.Contains(c.want, n.TaskID) {
+				t.Fatalf("%s: note of task %d", name, n.TaskID)
+			}
+		}
+		for _, a := range e.Activity {
+			if a.TaskID == nil || !slices.Contains(c.want, *a.TaskID) {
+				t.Fatalf("%s: activity %+v", name, a)
+			}
+		}
+	}
+	for _, f := range []store.ExportFilter{
+		{Date: "updated", From: today},
+		{From: today},
+		{Date: "done"},
+		{Date: "done", From: "15.12.2026"},
+		{Date: "done", From: today, To: yesterday},
+		{Statuses: []string{""}},
+	} {
+		if _, err := s.FilteredExport(ctx, 0, f); ErrorCode(err) != "invalid_argument" {
+			t.Fatalf("%+v: %v", f, err)
+		}
 	}
 }
 
