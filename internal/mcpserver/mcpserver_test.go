@@ -397,7 +397,7 @@ func TestListenStreamIsKeptAlive(t *testing.T) {
 		time.Sleep(time.Minute)
 		synctest.Wait()
 		ack, pings, _ := strings.Cut(w.Body.String(), "\n\n")
-		if w.Code != http.StatusOK || !strings.Contains(ack, "acknowledged") || pings != ": ping\n\n: ping\n\n" {
+		if w.Code != http.StatusOK || !strings.Contains(ack, "acknowledged") || pings != ":\n\n:\n\n" {
 			t.Errorf("a minute of an idle stream: HTTP %d %q", w.Code, w.Body)
 		}
 		cancel()
