@@ -6,7 +6,7 @@ require (
 	github.com/dop251/goja v0.0.0-20261125210501-5e92a7e24d0c
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-webauthn/webauthn v0.18.2
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/pquerna/otp v1.5.0
 	golang.org/x/oauth2 v0.38.0
