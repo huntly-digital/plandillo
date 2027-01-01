@@ -1,5 +1,5 @@
 # 1. frontend → internal/web/dist
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.5-alpine AS web
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-alpine AS web
 WORKDIR /src/web
 COPY web/package.json web/bun.lock web/bunfig.toml ./
 RUN bun install --frozen-lockfile
